@@ -1,0 +1,23 @@
+{
+	"name": "pi-roam-plugins",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Walter's plugins for Pi Roam",
+	"type": "module",
+	"license": "Apache-2.0",
+	"repository": { "type": "git", "url": "git+https://github.com/walterra/pi-roam-plugins.git" },
+	"workspaces": ["plugins/*"],
+	"chord": { "plugins": ["plugins/*"] },
+	"engines": { "node": ">=26.15.1" },
+	"scripts": {
+		"format": "biome check --write plugins",
+		"check": "npm run check --workspaces --if-present",
+		"test": "npm run test --workspaces --if-present"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.3.5",
+		"@earendil-works/pi-roam": "^1.11.0",
+		"@types/node": "22.19.19",
+		"typescript": "7.1.1-rc"
+	}
+}

@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "walterra.webtools",
+	"version": "0.1.0",
+	"title": "Web tools",
+	"description": "Agent tools for web search (Kagi Search) and page fetching as Markdown (Jina Reader).",
+	"icon": "public",
+	"default": "off",
+	"requires": ["pi.harness"]
+}

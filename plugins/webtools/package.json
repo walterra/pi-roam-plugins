@@ -1,0 +1,35 @@
+{
+	"name": "@walterra/pi-roam-plugin-webtools",
+	"version": "0.1.0",
+	"description": "Agent tools for web search (Kagi Search) and page fetching as Markdown (Jina Reader).",
+	"type": "module",
+	"license": "Apache-2.0",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"roam": {
+		"owner": "walterra",
+		"contributors": [],
+		"tags": [
+			"web",
+			"search",
+			"fetch",
+			"kagi",
+			"jina"
+		]
+	},
+	"scripts": {
+		"format": "biome check --write .",
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
+	}
+}
