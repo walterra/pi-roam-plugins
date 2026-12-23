@@ -2,14 +2,17 @@
 //
 // OneCLI writes the proxy settings to the file `BASH_ENV` names (`~/.config/onecli/agent.env`), which only bash reads:
 // Pi's server and workers inherit `BASH_ENV` but not the proxy variables, so a plain `fetch` here would reach Kagi and
-// Jina without credentials. When the proxy variables are not set and that file exports them, a request runs in a
-// short-lived `node` process given exactly those variables (`NODE_USE_ENV_PROXY`), so nothing changes for the rest of
-// the worker. Anywhere else (no `BASH_ENV`, or the variables set in the environment) the request is a plain `fetch`.
+// Jina without credentials. When the proxy variables are not set and that file exports them, a request goes through
+// `node:http(s)` with an agent of its own (`proxyEnv`: the file's proxy settings; `ca`: the gateway's certificate), so
+// nothing else in the worker is proxied. Anywhere else (no `BASH_ENV`, or the variables set in the environment) the
+// request is a plain `fetch`.
 
-import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import http from "node:http";
+import https from "node:https";
+import { rootCertificates } from "node:tls";
 
-/** The variables taken from the file: the proxy, its exceptions and the certificates it signs with. */
+/** The variables taken from the file: the proxy, its exceptions and the certificate it signs with. */
 const NAMES = new Set([
 	"HTTPS_PROXY",
 	"HTTP_PROXY",
@@ -32,7 +35,7 @@ export function parseGatewayEnv(file: string): Record<string, string> {
 	return found;
 }
 
-/** The proxy variables to run a request with, or `undefined` when a plain `fetch` is right. */
+/** The proxy settings to send requests with, or `undefined` when a plain `fetch` is right. */
 export function gatewayEnv(env: NodeJS.ProcessEnv = process.env): Record<string, string> | undefined {
 	if (env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy) return undefined;
 	const path = env.BASH_ENV;
@@ -47,60 +50,88 @@ export function gatewayEnv(env: NodeJS.ProcessEnv = process.env): Record<string,
 	return found.HTTPS_PROXY || found.https_proxy || found.HTTP_PROXY || found.http_proxy ? found : undefined;
 }
 
-/** `env` without the proxy settings (`NAMES`), so the file's alone say where the request goes. */
-function withoutProxy(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-	return Object.fromEntries(Object.entries(env).filter(([name]) => !NAMES.has(name)));
+/** Agent options with `proxyEnv` (Node 24.5+), which the installed `@types/node` doesn't know. */
+type ProxyAgentOptions = https.AgentOptions & { proxyEnv?: NodeJS.ProcessEnv };
+
+/** The agents for one set of proxy settings, made once. */
+let agents: { key: string; http: http.Agent; https: https.Agent } | undefined;
+
+function agentsFor(env: Record<string, string>) {
+	const key = JSON.stringify(env);
+	if (agents?.key === key) return agents;
+	const proxyEnv: NodeJS.ProcessEnv = {};
+	for (const name of ["HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY"]) {
+		const value = env[name] ?? env[name.toLowerCase()];
+		if (value) proxyEnv[name] = value;
+	}
+	const file = env.NODE_EXTRA_CA_CERTS ?? env.SSL_CERT_FILE;
+	let extra: string | undefined;
+	try {
+		extra = file === undefined ? undefined : readFileSync(file, "utf8");
+	} catch {
+		// Without the file the gateway's certificate is unknown: the request fails as TLS says.
+	}
+	const ca = extra === undefined ? undefined : [...rootCertificates, extra];
+	agents = {
+		key,
+		http: new http.Agent({ proxyEnv } as ProxyAgentOptions),
+		https: new https.Agent({ proxyEnv, ...(ca === undefined ? {} : { ca }) } as ProxyAgentOptions),
+	};
+	return agents;
 }
 
-/** The request process: reads `{ url, method, headers, body }` from stdin, writes `{ status, statusText, body }`. */
-const CHILD = `
-let input = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => (input += chunk));
-process.stdin.on("end", async () => {
-	const { url, method, headers, body } = JSON.parse(input);
-	try {
-		const response = await fetch(url, { method, headers, body });
-		process.stdout.write(JSON.stringify({ status: response.status, statusText: response.statusText, body: await response.text() }));
-	} catch (error) {
-		process.stdout.write(JSON.stringify({ error: String(error && error.message || error) }));
-	}
-});
-`;
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECTS = 5;
+
+/** One request over `node:http(s)` with `env`'s agents, following redirects of a GET. */
+function once(
+	url: URL,
+	init: RequestInit & { signal?: AbortSignal },
+	env: Record<string, string>,
+	hops: number,
+): Promise<Response> {
+	const secure = url.protocol === "https:";
+	const body = typeof init.body === "string" ? Buffer.from(init.body) : undefined;
+	const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
+	if (body !== undefined) headers["content-length"] = String(body.length);
+	return new Promise<Response>((resolve, reject) => {
+		const { http: plain, https: tls } = agentsFor(env);
+		const request = (secure ? https : http).request(
+			url,
+			{
+				method: init.method ?? "GET",
+				headers,
+				agent: secure ? tls : plain,
+				...(init.signal === undefined ? {} : { signal: init.signal }),
+			},
+			(response) => {
+				const status = response.statusCode ?? 0;
+				const location = response.headers.location;
+				if (REDIRECTS.has(status) && location !== undefined && (init.method ?? "GET") === "GET") {
+					response.resume();
+					if (hops >= MAX_REDIRECTS) return reject(new Error("webtools: too many redirects"));
+					return resolve(once(new URL(location, url), init, env, hops + 1));
+				}
+				const chunks: Buffer[] = [];
+				response.on("data", (chunk: Buffer) => chunks.push(chunk));
+				response.on("error", reject);
+				response.on("end", () =>
+					resolve(
+						new Response(status === 204 ? null : Buffer.concat(chunks), {
+							status,
+							statusText: response.statusMessage ?? "",
+						}),
+					),
+				);
+			},
+		);
+		request.on("error", reject);
+		request.end(body);
+	});
+}
 
 /** A `fetch` that goes through the gateway when the machine has one (see the file's head). */
-export async function send(url: string, init: RequestInit & { signal?: AbortSignal }): Promise<Response> {
+export function send(url: string, init: RequestInit & { signal?: AbortSignal }): Promise<Response> {
 	const env = gatewayEnv();
-	if (env === undefined) return fetch(url, init);
-	const request = JSON.stringify({
-		url,
-		method: init.method ?? "GET",
-		headers: init.headers ?? {},
-		body: typeof init.body === "string" ? init.body : undefined,
-	});
-	const output = await new Promise<string>((resolve, reject) => {
-		const child = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", "-e", CHILD], {
-			env: { ...withoutProxy(process.env), ...env, NODE_USE_ENV_PROXY: "1" },
-			stdio: ["pipe", "pipe", "ignore"],
-			...(init.signal === undefined ? {} : { signal: init.signal }),
-		});
-		let out = "";
-		child.stdout.setEncoding("utf8");
-		child.stdout.on("data", (chunk) => {
-			out += chunk;
-		});
-		child.on("error", reject);
-		child.on("close", () => resolve(out));
-		child.stdin.end(request);
-	});
-	let answer: { status?: number; statusText?: string; body?: string; error?: string };
-	try {
-		answer = JSON.parse(output);
-	} catch {
-		throw new Error("webtools: the gateway request produced no answer");
-	}
-	if (answer.error !== undefined || answer.status === undefined) {
-		throw new Error(`webtools: the gateway request failed: ${answer.error ?? "no status"}`);
-	}
-	return new Response(answer.body ?? "", { status: answer.status, statusText: answer.statusText ?? "" });
+	return env === undefined ? fetch(url, init) : once(new URL(url), init, env, 0);
 }

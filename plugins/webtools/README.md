@@ -12,7 +12,7 @@ Agent tools for the web: search with Kagi Search and read public pages as Markdo
 
 The plugin keeps no secret. It sends no `Authorization` header by default: on a machine whose outbound traffic goes through a gateway such as OneCLI, the gateway adds the Kagi and Jina credentials to the requests.
 
-OneCLI writes its proxy settings to the file `BASH_ENV` names, which only bash reads; Pi's worker inherits `BASH_ENV` but not the proxy variables. When no proxy variable is set and that file exports one, each request runs in a short-lived `node` process given just those proxy settings, so nothing else in the worker is proxied. With the proxy variables set in the environment, or no such file, requests are a plain `fetch`.
+OneCLI writes its proxy settings to the file `BASH_ENV` names, which only bash reads; Pi's worker inherits `BASH_ENV` but not the proxy variables. When no proxy variable is set and that file exports one, each request goes through `node:http(s)` with an agent of its own (`proxyEnv` from that file, and the gateway's CA certificate), so nothing else in the worker is proxied. With the proxy variables set in the environment, or no such file, requests are a plain `fetch`.
 
 Without a gateway, set these in the environment of Pi's worker:
 
