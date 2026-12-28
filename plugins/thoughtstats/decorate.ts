@@ -20,9 +20,6 @@
 
 import { estimateTokens, rateOf } from "./stats.ts";
 
-/** The stylesheet's id: one per document, replaced on each start. */
-const STYLE_ID = "walterra-thought-stats-style";
-
 const CSS = `
 .wts-chip, .wts-live {
 	display: flex;
@@ -71,6 +68,7 @@ type LiveState = {
 
 export class ThoughtStatsDecorator {
 	#strings: Strings | undefined;
+	#sheet: CSSStyleSheet | undefined;
 	#observer: MutationObserver | undefined;
 	#timer: ReturnType<typeof setInterval> | undefined;
 	#queued = false;
@@ -79,11 +77,12 @@ export class ThoughtStatsDecorator {
 	/** Starts watching the document; call once per page, `stop` when the page goes. */
 	start(strings: Strings): void {
 		this.#strings = strings;
-		document.getElementById(STYLE_ID)?.remove();
-		const style = document.createElement("style");
-		style.id = STYLE_ID;
-		style.textContent = CSS;
-		document.head.append(style);
+		// The page's CSP (`style-src 'self'`) refuses an inline `<style>` element, so the rules go through CSSOM, as
+		// the platform's own editor styles do; an adopted sheet applies document-wide.
+		const sheet = new CSSStyleSheet();
+		sheet.replaceSync(CSS);
+		document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+		this.#sheet = sheet;
 		this.#scan();
 		this.#observer = new MutationObserver(() => this.#schedule());
 		this.#observer.observe(document.body, { childList: true, subtree: true });
@@ -92,6 +91,10 @@ export class ThoughtStatsDecorator {
 
 	/** Stops watching; the decorated rows stay as they are (their flags and pieces), and a start resumes. */
 	stop(): void {
+		if (this.#sheet !== undefined) {
+			document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== this.#sheet);
+			this.#sheet = undefined;
+		}
 		this.#observer?.disconnect();
 		this.#observer = undefined;
 		if (this.#timer !== undefined) clearInterval(this.#timer);

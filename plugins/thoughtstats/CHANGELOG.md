@@ -1,3 +1,9 @@
+## [0.1.2]
+
+### Fixed
+
+- The stylesheet never reached the page: its CSP (`style-src 'self'`) refuses an inline `<style>` element, so the chips, the figures and the Show/Hide button fell back to unstyled defaults. The rules now go in through an adopted CSSOM stylesheet, which the CSP allows, and the intended spacing of the Show/Hide button applies.
+
 ## [0.1.1]
 
 ### Fixed
