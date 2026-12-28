@@ -1,6 +1,6 @@
 {
 	"name": "@walterra/pi-roam-plugin-thoughtstats",
-	"version": "0.1.0",
+	"version": "0.1.2",
 	"description": "Hides thinking text in the transcript and shows stats in its place: estimated tokens per thought, live thinking rate.",
 	"type": "module",
 	"license": "Apache-2.0",
