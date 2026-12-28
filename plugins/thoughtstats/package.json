@@ -1,0 +1,30 @@
+{
+	"name": "@walterra/pi-roam-plugin-thoughtstats",
+	"version": "0.1.0",
+	"description": "Hides thinking text in the transcript and shows stats in its place: estimated tokens per thought, live thinking rate.",
+	"type": "module",
+	"license": "Apache-2.0",
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.10.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"roam": {
+		"owner": "walterra",
+		"contributors": [],
+		"tags": [
+			"transcript",
+			"thinking",
+			"stats"
+		]
+	},
+	"scripts": {
+		"format": "biome check --write .",
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
+	}
+}

@@ -16,6 +16,7 @@ pi-roam plugin on walterra.webtools
 | Plugin | ID | Description |
 |---|---|---|
 | [`webtools`](plugins/webtools/) | `walterra.webtools` | Agent tools for web search (Kagi Search) and fetching pages as Markdown (Jina Reader). |
+| [`thoughtstats`](plugins/thoughtstats/) | `walterra.thoughtstats` | Hides the transcript's thinking text and shows stats in its place: ≈ tokens per thought, live tok/s. |
 
 ## Development
 
