@@ -37,7 +37,7 @@ const CSS = `
 .wts-toggle {
 	background: none;
 	border: none;
-	padding: 0 0 0 0.4em;
+	padding: 0 0 0 1em;
 	margin: 0;
 	font: inherit;
 	color: inherit;
