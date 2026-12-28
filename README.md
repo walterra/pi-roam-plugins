@@ -1,6 +1,6 @@
 # pi-roam-plugins
 
-Walter's plugins for [Pi Roam](https://earendil.com/posts/pi-roam/) (`@earendil-works/pi-roam`). Every plugin ships with `"default": "off"`, so adding this repository once lists them under **Settings → This Pi → Plugins** and each is switched on when wanted.
+walterra's plugins for [Pi Roam](https://earendil.com/posts/pi-roam/) (`@earendil-works/pi-roam`). Every plugin ships with `"default": "off"`, so adding this repository once lists them under **Settings → This Pi → Plugins** and each is switched on when wanted.
 
 ## Install
 
