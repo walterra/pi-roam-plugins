@@ -7,7 +7,7 @@ made is only in the call's step, a few clicks away in the steps view.
 
 - **`show_image({ path, caption? })`**, a direct tool of every session's agents: reads an image file (PNG, JPEG, GIF,
   WebP, at most 3 MB) on the machine the conversation works on. The model gets one line back, never the picture; its
-  card draws the picture inline right after the call, a press toggles fit and full width.
+  card draws the picture inline right after the call; a press opens it full screen in the page's picture viewer (Back closes it, Download saves it).
 - **A prompt section** (`<inline-images>`) telling the agents to call it for what the person should see (the screenshot
   that proves a fix, a chart, a render) instead of only naming a path.
 

@@ -2,12 +2,16 @@
 // it showed, the picture, is its result: drawn inline in the transcript right after the call, so nobody opens the
 // steps view to see a screenshot.
 
+import { ImageViewer, type ImageViewerItem } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { useMessages } from "@earendil-works/pi-roam/v1/web";
+import { useMessages, useSheet } from "@earendil-works/pi-roam/v1/web";
 import { type CardCall, type ToolCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { SHOW_IMAGE_TOOL, shownImageOf } from "./contract.ts";
 import { messages } from "./messages.ts";
+
+/** The sheet a picture is open as, followed by its call's id. */
+const SHEET = "walterra.inline-images.picture";
 
 export default defineFacet((_host, self) => {
 	toolCard(self, SHOW_IMAGE_TOOL, {
@@ -30,46 +34,79 @@ function label(call: CardCall, key: "cardShown" | "cardShowing") {
 		: { kind: "file" as const, verb: messages.message("cardShownImage") };
 }
 
-/** The picture the call showed, fitted to the column; a press shows it whole, and again fits it. */
+/**
+ * The picture the call showed, fitted to the column; a press opens it full screen in Elanor's viewer, a sheet of the
+ * page that Back closes (as the transcript's own pictures). Each picture's sheet is named by its call: one name for
+ * all would open every viewer of the transcript at once.
+ */
 function Picture({ call }: { readonly call: ToolCall; readonly inline: boolean }) {
 	const { t } = useMessages(messages);
-	const [large, setLarge] = useState(false);
+	const sheet = useSheet();
+	const [handle] = useState(() => ImageViewer.createHandle<ImageViewerItem>());
 	const shown = shownImageOf(call.details);
+	// The size the header gave, else what the browser decodes (a JPEG's or WebP's): the viewer needs both.
+	const [decoded, setDecoded] = useState<{ width: number; height: number } | undefined>(undefined);
+	const width = shown?.width ?? decoded?.width;
+	const height = shown?.height ?? decoded?.height;
+	const dataUrl = shown?.dataUrl;
+	const name = shown?.name;
+	const alt = shown?.caption ?? (name === undefined ? "" : t("imageAlt", name));
+	const pictures = useMemo(
+		() =>
+			dataUrl === undefined || width === undefined || height === undefined
+				? []
+				: [{ src: dataUrl, width, height, alt, filename: name }],
+		[dataUrl, width, height, alt, name],
+	);
 	if (shown === undefined) return null;
+	const sheetName = `${SHEET}:${call.toolCall}`;
+	const { close } = sheet;
 	return (
 		<figure style={{ margin: 0 }} data-inline-image={shown.name}>
-			<button
-				type="button"
-				onClick={() => setLarge((now) => !now)}
-				title={large ? t("imageLarge") : t("imageSmall")}
-				style={{
-					display: "block",
-					padding: 0,
-					border: 0,
-					background: "none",
-					cursor: large ? "zoom-out" : "zoom-in",
-				}}
+			<ImageViewer.Trigger
+				aria-label={t("imageShow", shown.name)}
+				handle={handle}
+				index={0}
+				pictures={pictures}
+				disabled={pictures.length === 0}
+				style={{ display: "block", padding: 0, border: 0, background: "none", cursor: "zoom-in" }}
 			>
 				<img
 					src={shown.dataUrl}
-					alt={shown.caption ?? t("imageAlt", shown.name)}
+					alt={alt}
 					width={shown.width}
 					height={shown.height}
+					onLoad={(event) =>
+						setDecoded({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })
+					}
 					style={{
 						display: "block",
 						maxWidth: "100%",
-						maxHeight: large ? "none" : "28rem",
-						width: large ? "100%" : "auto",
+						maxHeight: "28rem",
+						width: "auto",
 						height: "auto",
 						objectFit: "contain",
 						borderRadius: 8,
 						border: "1px solid var(--border-subtle, rgba(128,128,128,0.3))",
 					}}
 				/>
-			</button>
+			</ImageViewer.Trigger>
 			{shown.caption === undefined ? null : (
 				<figcaption style={{ marginTop: 4, fontSize: "0.85em", opacity: 0.7 }}>{shown.caption}</figcaption>
 			)}
+			<ImageViewer.Root
+				handle={handle}
+				open={sheet.isOpen(sheetName)}
+				onOpenChange={(next) => (next ? sheet.open(sheetName) : close())}
+			>
+				<ImageViewer.Popup label={() => shown.caption ?? shown.name}>
+					<ImageViewer.Picture />
+					<ImageViewer.Actions aria-label={t("pictureActions")}>
+						<ImageViewer.Download aria-label={t("pictureDownload")} />
+					</ImageViewer.Actions>
+					<ImageViewer.Close aria-label={t("pictureClose")} />
+				</ImageViewer.Popup>
+			</ImageViewer.Root>
 		</figure>
 	);
 }

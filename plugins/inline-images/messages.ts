@@ -10,8 +10,10 @@ export const messages = inlineImagesPlugin.messages({
 		cardShownTimes: (count: number, place: "first" | "later") =>
 			`${place === "first" ? "Showed" : "showed"} ${count === 1 ? "an image" : `${count} images`}`,
 		imageAlt: (name: string) => `Image ${name}`,
-		imageLarge: "Click to shrink",
-		imageSmall: "Click to enlarge",
+		imageShow: (name: string) => `Show ${name} full screen`,
+		pictureActions: "Picture actions",
+		pictureDownload: "Download",
+		pictureClose: "Close",
 	},
 	de: {
 		cardShowing: (name: string) => `Zeige ${name}`,
@@ -20,7 +22,9 @@ export const messages = inlineImagesPlugin.messages({
 		cardShownTimes: (count: number, place: "first" | "later") =>
 			`${count === 1 ? (place === "first" ? "Bild" : "ein Bild") : `${count} Bilder`} gezeigt`,
 		imageAlt: (name: string) => `Bild ${name}`,
-		imageLarge: "Klicken zum Verkleinern",
-		imageSmall: "Klicken zum Vergrößern",
+		imageShow: (name: string) => `${name} im Vollbild zeigen`,
+		pictureActions: "Bildaktionen",
+		pictureDownload: "Herunterladen",
+		pictureClose: "Schließen",
 	},
 });
