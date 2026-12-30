@@ -17,12 +17,14 @@ pi-roam plugin on walterra.webtools
 |---|---|---|
 | [`webtools`](plugins/webtools/) | `walterra.webtools` | Agent tools for web search (Kagi Search) and fetching pages as Markdown (Jina Reader). |
 | [`thoughtstats`](plugins/thoughtstats/) | `walterra.thoughtstats` | Hides the transcript's thinking text and shows stats in its place: ≈ tokens per thought, live tok/s. |
+| [`todos`](plugins/todos/) | `walterra.todos` | Todo trackers for sessions: an agent-managed checklist with evidence and decisions (also as Inbox requests), a live board, a session chip and pane, comments that reach the agent, and a cross-project Todos app. |
 
 ## Development
 
 ```sh
 npm install --ignore-scripts
 npm run check   # tsc, Biome and `pi-roam plugin check` in every plugin
+./scripts/link-pi-roam.sh   # after every install: tests that build a worker facet (todos) need Pi Roam outside node_modules here
 npm test
 ```
 

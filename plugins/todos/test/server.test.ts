@@ -132,3 +132,22 @@ it("links a decision to its request, once", async () => {
 		await refused(ref.decideLink!({ decision: 9, request: "x" }, ctx), "invalid");
 	});
 });
+
+it("lets two people work on one tracker at once: both items land, each marked as a person's", async () => {
+	const s1 = await k.workspace(ids.session("s1"));
+	const tracker = await k.thingIn(s1);
+	const ann = await k.person("Ann", s1);
+	const ben = await k.person("Ben", s1);
+	for (const person of [ann, ben]) await k.role(s1, tracker, { kind: "person", person: person.person }, "participant");
+	const held = await k.holders([ann, ben], s1, tracker);
+	try {
+		const [a, b] = held.held;
+		await Promise.all([a!.ref.add!({ text: "from Ann" }, a!.ctx), b!.ref.add!({ text: "from Ben" }, b!.ctx)]);
+		await until(a!.ref.tracker!, (value) => value.items.length === 2, within("both items", a!.ctx));
+		const items = a!.ref.tracker!.value.items;
+		assert.deepEqual(items.map((item) => item.id).sort(), [1, 2]);
+		assert.ok(items.every((item) => item.by === "user"));
+	} finally {
+		await held.release();
+	}
+});
