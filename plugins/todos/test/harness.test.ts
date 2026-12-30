@@ -3,8 +3,18 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, withTicks } from "@earendil-works/pi-roam/v1";
 import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	type PiRoamPrincipal,
+	type Reference,
+	SessionRequests,
+	sessionOf,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	owner,
 	TEST_MODEL_PROVIDER,
 	type TestHarness,
 	type TestServer,
@@ -12,6 +22,7 @@ import {
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { TrackerKind } from "../contract.ts";
 import type { Tracker } from "../model.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -21,7 +32,7 @@ let t: TestServer;
 let h: TestHarness;
 beforeEach(async () => {
 	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER] }, context);
-	h = await testHarness(t, { plugins: [ROOT] }, context);
+	h = await testHarness(t, { plugins: [ROOT], settings: "agent thing" }, context);
 });
 afterEach(async () => {
 	try {
@@ -108,3 +119,97 @@ it("asks a decision with a request that shows as a card, links it, and closes it
 	assert.equal(h.results().at(-1)?.text, "recorded d-1: A");
 	assert.equal(read()?.tracker.value.decisions[0]?.status, "decided");
 });
+
+/** The tracker `name` the agent makes in the session, with an item and a decision it asked (a request linked to it). */
+async function planned(): Promise<string> {
+	h.respond([
+		turn(
+			fauxToolCall("codemode", { code: 'return await tools.walterra__todos__tracker__make({ name: "release" });' }),
+		),
+		fauxAssistantMessage([fauxText("Made.")]),
+	]);
+	await h.ask("Track the release.", context);
+	const made = h.results()[0]!.text;
+	const tracker = JSON.parse(made.slice(made.indexOf("{"))).tracker as string;
+	h.respond([
+		turn(fauxToolCall(TOOL("add"), { text: "deploy" })),
+		turn(
+			fauxToolCall(TOOL("decide_ask"), {
+				question: "Where to?",
+				options: [
+					{ key: "A", label: "staging" },
+					{ key: "B", label: "prod" },
+				],
+			}),
+		),
+		fauxAssistantMessage([fauxText("Waiting.")]),
+	]);
+	await h.ask("Deploy it.", context);
+	return tracker;
+}
+
+/** The tracker as someone with Write holds it. */
+type Writer = NonNullable<ReturnType<typeof writerOf>>;
+const writerOf = (ref: Reference<typeof TrackerKind.contract>) => withTicks(ref, "write");
+
+/** Runs `fn` on the tracker as the machine's owner: a person with Send on the session. */
+async function asPerson<T>(tracker: string, fn: (ref: Writer, ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> {
+	const principal = await owner(t, context);
+	return t.host.root(
+		async (ctx) => {
+			const ref = await ctx.get(TrackerKind.contract, { workspace: h.workspace, thing: tracker as never });
+			const write = writerOf(ref);
+			assert.ok(write !== undefined);
+			return fn(write, ctx);
+		},
+		context,
+		{ principal },
+	);
+}
+
+/** Waits until the agent has answered something new since `since` and is idle again: it ran on what it was told. */
+async function answeredSince(since: number): Promise<void> {
+	await waitUntil(async () => {
+		const answer = await t.host.root(
+			async (ctx) =>
+				(await ctx.get(SessionControl, { session: sessionOf(h.workspace) })).answer({ entries: 4 }, ctx),
+			context,
+		);
+		return answer.state === "idle" && (answer.answers.at(-1)?.at ?? 0) >= since;
+	}, 10_000);
+}
+
+it("wakes the session's agent on a person's comment from the board", async () => {
+	const tracker = await planned();
+	const since = Date.now();
+	h.respond([fauxAssistantMessage([fauxText("Saw the comment.")])]);
+	await asPerson(tracker, (ref, ctx) =>
+		ref.comment({ id: 1, text: "use the blue one", session: sessionOf(h.workspace) }, ctx),
+	);
+	await answeredSince(since);
+});
+
+it("settles the decision's request and wakes the agent when a person answers on the board", async () => {
+	const tracker = await planned();
+	const since = Date.now();
+	h.respond([fauxAssistantMessage([fauxText("Heard the answer.")])]);
+	// No session given: the wake comes from the request's settlement, wherever the board is shown.
+	await asPerson(tracker, (ref, ctx) => ref.decideResolve({ decision: 1, chosen: "B" }, ctx));
+	await answeredSince(since);
+	const requests = await t.host.root(
+		async (ctx) =>
+			(await ctx.get(SessionRequests, { session: sessionOf(h.workspace) })).page({ closed: true, limit: 10 }, ctx),
+		context,
+		{ principal: { kind: "worker", session: sessionOf(h.workspace) } },
+	);
+	assert.equal(requests.rows.length, 1, "the request is closed: it left the open ones");
+});
+
+/** Polls `check` until it holds or `ms` pass. */
+async function waitUntil(check: () => boolean | Promise<boolean>, ms: number): Promise<void> {
+	const end = Date.now() + ms;
+	while (!(await check())) {
+		if (Date.now() > end) throw new Error("waitUntil: timed out");
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+}

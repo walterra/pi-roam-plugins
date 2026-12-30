@@ -2,7 +2,15 @@
 // tracker), and the methods that change it through `rules.ts` in the value's transaction. The things layer admits;
 // nothing here checks a caller, which is read only to tell a person's change (on the board) from an agent's.
 
-import { callerKeyOf, defineFacet, invalid, type SessionId, until } from "@earendil-works/pi-roam/v1";
+import {
+	callerKeyOf,
+	defineFacet,
+	invalid,
+	Request,
+	type RequestId,
+	type SessionId,
+	until,
+} from "@earendil-works/pi-roam/v1";
 import {
 	Gives,
 	ServerRuntime,
@@ -154,9 +162,13 @@ export default defineFacet((host, self) => {
 				decideResolve: async ({ decision, chosen, decidedBy, rationale, session }, ctx) => {
 					const now = Date.now();
 					let about = `d-${decision}`;
+					let request: string | undefined;
 					await change((tracker) => {
 						const asked = tracker.decisions.find((candidate) => candidate.id === decision);
-						if (asked !== undefined) about = `d-${decision} ${asked.question}`;
+						if (asked !== undefined) {
+							about = `d-${decision} ${asked.question}`;
+							if (asked.status === "pending") request = asked.request;
+						}
 						return resolveDecision(tracker, {
 							id: decision,
 							chosen,
@@ -167,7 +179,12 @@ export default defineFacet((host, self) => {
 							now,
 						});
 					}, ctx);
-					if (person) await say(session, "tracker-answer", about, chosen, `answer:${decision}:${now}`, ctx);
+					if (!person) return null;
+					// The request that asked the person settles with their answer, so it leaves the Inbox and its settlement
+					// wakes the agent that asked (whichever surface the person answered on). With none to settle, the
+					// agent is told in the person's words instead.
+					if (request !== undefined && (await settle(request as RequestId, decision, chosen, ctx))) return null;
+					await say(session, "tracker-answer", about, chosen, `answer:${decision}:${now}`, ctx);
 					return null;
 				},
 				decideLink: ({ decision, request }, ctx) =>
@@ -191,6 +208,26 @@ export default defineFacet((host, self) => {
 		},
 	});
 });
+
+/**
+ * Answers request `request` (a decision's) as the calling person; whether it settled with it. False for a request that
+ * is gone, settled or not theirs to answer: the board's answer stands either way.
+ */
+async function settle(
+	request: RequestId,
+	decision: number,
+	chosen: string,
+	ctx: Parameters<typeof tell>[5],
+): Promise<boolean> {
+	try {
+		const held = await ctx.get(Request, { request });
+		if (held.answer === undefined) return false;
+		await held.answer({ answer: { decision, chosen } }, ctx);
+		return true;
+	} catch {
+		return false;
+	}
+}
 
 /** A method's ask as the rules take it (absent fields stay absent). */
 function asked(ask: {

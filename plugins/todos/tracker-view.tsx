@@ -3,9 +3,9 @@
 // never waits for a decision. Without Write the board only reads.
 
 import { Button, Checkbox, Input, Meter, Stack, Text } from "@earendil-works/elanor-react";
-import { type Context, type RequestId, type SessionId, sessionOf } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, type ThingViewProps, useAction, useMessages, useRequest } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useState } from "react";
+import { type Context, type SessionId, sessionOf } from "@earendil-works/pi-roam/v1";
+import { ErrorLine, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { useState } from "react";
 import type { TrackerKind } from "./contract.ts";
 import { DecisionChoice } from "./decision-choice.tsx";
 import { messages } from "./messages.ts";
@@ -93,9 +93,8 @@ export function TrackerBoard({ held, session }: { readonly held: Props["held"]; 
 type ActionOf = ReturnType<typeof useAction>;
 
 /**
- * A pending decision, or an outcome the agent assumed: its options and a field for a person's own words. A decision the
- * agent raised a request for is answered through that request's form (the same as the card under its call), so the
- * request settles and the agent wakes with the answer; else, or once the request is gone, on the board's own.
+ * A pending decision, or an outcome the agent assumed: its options and a field for a person's own words. The tracker
+ * settles the request the agent raised for it, so the answer wakes the agent as one given in the card or the Inbox.
  */
 function DecisionCard({
 	decision,
@@ -130,18 +129,6 @@ function DecisionCard({
 						</div>
 					)}
 				</>
-			) : decision.request !== undefined ? (
-				<AskedByRequest
-					request={decision.request as RequestId}
-					fallback={
-						<DecisionChoice
-							decision={decision}
-							disabled={write === undefined}
-							onChoose={answer}
-							pending={action.pending}
-						/>
-					}
-				/>
 			) : (
 				<DecisionChoice
 					decision={decision}
@@ -152,14 +139,6 @@ function DecisionCard({
 			)}
 		</div>
 	);
-}
-
-/** The request's own form while it is open and the reader may answer it; else `fallback`. */
-function AskedByRequest({ request, fallback }: { readonly request: RequestId; readonly fallback: ReactNode }) {
-	const state = useRequest(request);
-	const view = state.shown;
-	if (view === undefined || view.outcome !== null || !view.canAnswer || !state.supported) return fallback;
-	return <>{state.renderForm()}</>;
 }
 
 /** One item: its box, its text and what came of it, and the forms a person opens on it. */
