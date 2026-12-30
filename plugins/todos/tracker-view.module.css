@@ -1,0 +1,118 @@
+/* The tracker board: Elanor's tokens only. */
+
+.view {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-inline-size: 0;
+}
+
+.progress {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xsmall);
+}
+
+.decision {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-gap-small);
+	border: 1px solid var(--semantic-color-border-default);
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+/* One option a line, each as wide as the room and wrapping: an option's label may be a sentence. */
+.options {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+.option {
+	inline-size: 100%;
+	max-inline-size: 100%;
+	block-size: auto;
+	white-space: normal;
+	text-align: start;
+	justify-content: flex-start;
+	overflow-wrap: anywhere;
+}
+
+/* The decision form inside a request's card or sheet: no frame of its own, the card has one. */
+.choice {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+/* A field and its button, level with the options above it. */
+.answer {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+.items {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xsmall);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.row {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xsmall);
+}
+
+.child {
+	padding-inline-start: var(--semantic-dimension-space-gap-large);
+}
+
+.line {
+	display: flex;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.text {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.closed {
+	color: var(--semantic-color-text-secondary);
+}
+
+.closed .text {
+	text-decoration: line-through;
+}
+
+.meta {
+	color: var(--semantic-color-text-secondary);
+	padding-inline-start: var(--semantic-dimension-space-gap-large);
+	overflow-wrap: anywhere;
+}
+
+.actions {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-xsmall);
+}
+
+.form {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-inline-start: var(--semantic-dimension-space-gap-large);
+}
+
+.grow {
+	flex: 1;
+	min-inline-size: 0;
+}

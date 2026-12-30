@@ -1,0 +1,160 @@
+// The board in a page of a real browser on a real Pi (`componentPage`): a Participant adds, ticks, drops and answers
+// by the rules; a Viewer only reads. Needs Chrome or Chromium (`CHROMIUM_BIN`). Run with `npm run test:page`.
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { BACKGROUND_CONTEXT as context, sessionOf, withTicks } from "@earendil-works/pi-roam/v1";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
+import { waitFor } from "@testing-library/dom";
+import { TrackerKind, TrackerView } from "../contract.ts";
+import { TrackersIndex } from "../index-view.tsx";
+import { SessionChip, TrackersPaneView } from "../session-parts.tsx";
+
+const row = (id: number) => document.querySelector<HTMLElement>(`[data-tracker-item="${id}"]`);
+
+it("adds an item as the person's, ticks it and reopens it, and drops another with a reason", async () => {
+	const page = await componentPage({ as: "participant" });
+	const tracker = await page.make(TrackerKind, { name: "release" });
+	page.show(tracker, TrackerView);
+	await page.user.type(await page.screen.findByPlaceholderText("Add an item"), "ship it");
+	await page.user.click(await page.screen.findByRole("button", { name: "Add" }));
+	await waitFor(() => assert.equal(row(1)?.dataset.trackerStatus, "open"));
+	assert.match(row(1)?.textContent ?? "", /added by you/);
+	await page.user.click(await page.screen.findByRole("checkbox", { name: /Mark done: ship it/ }));
+	await waitFor(() => assert.equal(row(1)?.dataset.trackerStatus, "done"));
+	assert.equal(document.querySelector("[data-tracker-progress]")?.getAttribute("data-tracker-progress"), "1/1");
+	await page.user.click(await page.screen.findByRole("checkbox", { name: /Reopen: ship it/ }));
+	await waitFor(() => assert.equal(row(1)?.dataset.trackerStatus, "open"));
+	await page.user.click(await page.screen.findByRole("button", { name: "Drop" }));
+	await page.user.type(await page.screen.findByPlaceholderText("Why drop it?"), "not needed");
+	await page.user.click(await page.screen.findByRole("button", { name: "Save" }));
+	await waitFor(() => assert.equal(row(1)?.dataset.trackerStatus, "dropped"));
+	assert.match(row(1)?.textContent ?? "", /dropped: not needed/);
+});
+
+it("shows a pending decision, answers it from an option, and ticks past it", async () => {
+	const page = await componentPage({ as: "participant" });
+	const tracker = await page.make(TrackerKind, { name: "release" });
+	const held = withTicks(
+		await page.host.get(TrackerKind.contract, { workspace: page.team, thing: tracker }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	await held.add({ text: "deploy" }, context);
+	await held.decideAsk(
+		{
+			question: "Where to?",
+			options: [
+				{ key: "A", label: "staging" },
+				{ key: "B", label: "prod" },
+			],
+			recommendation: "A",
+			blocks: [1],
+		},
+		context,
+	);
+	page.show(tracker, TrackerView);
+	await page.screen.findByText("d-1 · Where to?");
+	assert.match(row(1)?.textContent ?? "", /blocked by d-1/);
+	await page.user.click(await page.screen.findByRole("button", { name: /^A: staging/ }));
+	await waitFor(() => assert.equal(document.querySelector("[data-tracker-decision]"), null));
+	assert.doesNotMatch(row(1)?.textContent ?? "", /blocked by/);
+});
+
+it("reads only for a Viewer: no add box, no tick", async () => {
+	const page = await componentPage({ as: "viewer" });
+	const tracker = await page.make(TrackerKind, { name: "release" });
+	page.show(tracker, TrackerView);
+	await page.screen.findByText("0 of 0 done");
+	assert.equal(page.screen.queryByPlaceholderText("Add an item"), null);
+});
+
+it("sends a comment on an item through the comment method, from the session it is shown in", async () => {
+	const page = await componentPage({ as: "participant" });
+	const tracker = await page.make(TrackerKind, { name: "release" });
+	const held = withTicks(
+		await page.host.get(TrackerKind.contract, { workspace: page.team, thing: tracker }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	await held.add({ text: "deploy" }, context);
+	page.show(tracker, TrackerView);
+	await page.user.click(await page.screen.findByRole("button", { name: "Comment" }));
+	await page.user.type(await page.screen.findByPlaceholderText("Your comment for the agent"), "use the blue one");
+	await page.user.click(await page.screen.findByRole("button", { name: "Save" }));
+	await waitFor(() => assert.match(row(1)?.textContent ?? "", /\[user\] use the blue one/));
+	const sent = page.calls.log.filter(({ method }) => method === "comment");
+	assert.equal(sent.length, 1);
+	assert.deepEqual((sent[0]?.args[0] as { id: number; text: string }).text, "use the blue one");
+});
+
+it("shows the session's trackers in the pane and a chip with progress and waiting decisions", async () => {
+	const page = await componentPage({ as: "participant" });
+	const tracker = await page.make(TrackerKind, { name: "release" });
+	const held = withTicks(
+		await page.host.get(TrackerKind.contract, { workspace: page.team, thing: tracker }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	await held.add({ text: "build" }, context);
+	await held.add({ text: "deploy" }, context);
+	await held.check({ id: 1, evidence: "built" }, context);
+	await held.decideAsk(
+		{
+			question: "Where?",
+			options: [
+				{ key: "A", label: "staging" },
+				{ key: "B", label: "prod" },
+			],
+		},
+		context,
+	);
+	const props = { session: sessionOf(page.team), conversation: "main" as never };
+	page.render(
+		<>
+			<SessionChip {...props} />
+			<TrackersPaneView
+				{...props}
+				route={{ value: undefined, inner: [], go: () => {}, replace: () => {} } as never}
+			/>
+		</>,
+	);
+	await waitFor(() =>
+		assert.match(document.querySelector("[data-tracker-chip]")?.textContent ?? "", /1\/2.*1 decision/),
+	);
+	await page.screen.findByText("d-1 · Where?");
+	assert.ok(row(2));
+});
+
+it("lists every tracker below a place with its progress and the decisions waiting, filtered by name", async () => {
+	const page = await componentPage({ as: "participant" });
+	const release = await page.make(TrackerKind, { name: "release" });
+	await page.make(TrackerKind, { name: "docs" });
+	const held = withTicks(
+		await page.host.get(TrackerKind.contract, { workspace: page.team, thing: release }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	await held.add({ text: "build" }, context);
+	await held.add({ text: "deploy" }, context);
+	await held.check({ id: 1, evidence: "built" }, context);
+	await held.decideAsk(
+		{
+			question: "Where?",
+			options: [
+				{ key: "A", label: "staging" },
+				{ key: "B", label: "prod" },
+			],
+		},
+		context,
+	);
+	page.render(<TrackersIndex workspace={page.team} />);
+	const rowOf = (name: string) =>
+		[...document.querySelectorAll<HTMLElement>("[data-tracker-row]")].find((element) =>
+			element.textContent?.includes(name),
+		);
+	await waitFor(() => assert.match(rowOf("release")?.textContent ?? "", /1 of 2 done · 1 decision waiting/));
+	assert.ok(rowOf("docs"));
+	await page.user.type(await page.screen.findByPlaceholderText("Filter by name"), "rel");
+	await waitFor(() => assert.equal(rowOf("docs"), undefined));
+	assert.ok(rowOf("release"));
+});
