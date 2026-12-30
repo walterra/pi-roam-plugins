@@ -12,5 +12,7 @@ jobs:
         with:
           node-version: 26.15.1
       - run: npm install --ignore-scripts
+      # Worker-facet tests need Pi Roam outside this repository's node_modules (scripts/link-pi-roam.sh says why).
+      - run: ./scripts/link-pi-roam.sh
       - run: npm run check
       - run: npm test
