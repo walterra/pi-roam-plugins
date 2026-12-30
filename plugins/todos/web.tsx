@@ -5,6 +5,7 @@ import { appView, requestForm, TaskAltIcon, thingPage, useMessages } from "@eare
 import { homePart } from "@earendil-works/pi-roam/v1/web/home";
 import {
 	type CardCall,
+	composerPart,
 	entryRenderer,
 	SessionParts,
 	sidePart,
@@ -17,7 +18,7 @@ import { TodosTile } from "./home-tile.tsx";
 import { TodosHome } from "./index-view.tsx";
 import { messages } from "./messages.ts";
 import { todosPlugin } from "./plugin.ts";
-import { SessionChip, TrackersPaneView } from "./session-parts.tsx";
+import { ComposerChip, SessionChip, TrackersPaneView } from "./session-parts.tsx";
 import { TRACKER_READ, TrackerScreen } from "./tracker-view.tsx";
 
 /** A call's argument as the model gave it: a trust boundary, so a wrong type is left out. */
@@ -64,6 +65,7 @@ export default defineFacet((_host, self) => {
 			component: TrackersPaneView,
 		}),
 	]);
+	composerPart(self, { slot: "footer", part: todosPlugin.id("composer-chip"), component: ComposerChip });
 	requestForm(self, DecisionRequest, DecisionForm);
 	appView(self, { id: TodosApp, title: messages.message("home"), icon: TaskAltIcon, component: TodosHome });
 	homePart(self, { slot: "tile", part: todosPlugin.id("tile"), component: TodosTile });

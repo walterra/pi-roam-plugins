@@ -1,10 +1,16 @@
 // What the plugin adds to a session's frame: the Todos pane beside the chat (the boards of the trackers the session
-// holds, the nearest first), and a chip in its header (progress of the nearest tracker, decisions waiting) that opens it.
+// holds, the nearest first), and a chip (progress of the nearest tracker, decisions waiting) that opens it: in the
+// composer footer, where the Coding app shows it, and in the header of a frame another app places.
 
 import { Chip, Stack, Text } from "@earendil-works/elanor-react";
 import type { ThingListRow } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, TaskAltIcon, useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
-import { type SessionPartProps, type SidePartProps, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
+import {
+	type ComposerButtonProps,
+	type SessionPartProps,
+	type SidePartProps,
+	useSessionSide,
+} from "@earendil-works/pi-roam/v1/web/transcript";
 import { type TrackerId, TrackerKind } from "./contract.ts";
 import { TrackersPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
@@ -52,7 +58,16 @@ function PaneTracker({
 	);
 }
 
-/** The header chip: nothing while the session holds no tracker. */
+/**
+ * The chip in the composer's footer row (the Coding app draws no header row of its own, so this is where it shows
+ * there): nothing outside a session, and nothing while the session holds no tracker.
+ */
+export function ComposerChip({ where }: ComposerButtonProps) {
+	if (where.session === undefined) return null;
+	return <SessionChip conversation={where.conversation as never} session={where.session} />;
+}
+
+/** The header chip (a frame another app places draws one): nothing while the session holds no tracker. */
 export function SessionChip({ session }: SessionPartProps) {
 	const list = useTrackers(session);
 	const row = list.kind === "ready" ? list.rows.at(-1) : undefined;
