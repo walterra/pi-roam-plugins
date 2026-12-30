@@ -14,7 +14,18 @@ The plugin keeps no secret. It sends no `Authorization` header by default: on a 
 
 OneCLI writes its proxy settings to the file `BASH_ENV` names, which only bash reads; Pi's worker inherits `BASH_ENV` but not the proxy variables. When no proxy variable is set and that file exports one, each request goes through `node:http(s)` with an agent of its own (`proxyEnv` from that file, and the gateway's CA certificate), so nothing else in the worker is proxied. With the proxy variables set in the environment, or no such file, requests are a plain `fetch`.
 
-Without a gateway, set these in the environment of Pi's worker:
+Without a gateway, the keys come from the environment of Pi's worker or from 1Password (below).
+
+### 1Password
+
+When `KAGI_API_KEY` (or `JINA_API_KEY`) isn't set, the plugin reads it with the `op` CLI (`op read`), once per worker life:
+
+- `KAGI_API_KEY_OP_REF` / `JINA_API_KEY_OP_REF`: the reference, e.g. `op://Private/Kagi/KAGI_API_KEY`; or
+- an env file with `KAGI_API_KEY="op://..."` lines, the kind `op run --env-file` takes: `WEBTOOLS_OP_ENV_FILE`, default `~/.config/secrets.env`.
+
+`KAGI_API_KEY` may itself hold an `op://` reference. `OP_BIN` names the `op` binary (otherwise `op` on the PATH, then `/opt/homebrew/bin/op` and `/usr/local/bin/op`). `op` needs to be signed in (the 1Password app's CLI integration unlocks it with Touch ID); a failure is reported in the tool's error and retried after a minute. A Jina failure is ignored: Jina works anonymously.
+
+Or set these in the environment of Pi's worker:
 
 - `KAGI_API_KEY`: sent to Kagi as a bearer token.
 - `JINA_API_KEY`: sent to Jina Reader (optional; Jina works anonymously with lower limits).

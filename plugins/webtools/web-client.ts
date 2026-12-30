@@ -1,10 +1,11 @@
 // The web tools' logic, free of the harness: Kagi Search, Jina Reader, the public-URL check and the caches. No
 // credential is read here by default: the machine's gateway (OneCLI) adds the Kagi and Jina credentials to the
-// requests (`gateway.ts`). `KAGI_API_KEY` and `JINA_API_KEY` of the worker's environment are sent when set (a machine with no
-// gateway); `JINA_READER_URL` points the reader elsewhere.
+// requests (`gateway.ts`). `KAGI_API_KEY` and `JINA_API_KEY` of the worker's environment are sent when set, or read from
+// 1Password with `op` (`credentials.ts`) (a machine with no gateway); `JINA_READER_URL` points the reader elsewhere.
 
 import { resolve4, resolve6 } from "node:dns/promises";
 import { isIP } from "node:net";
+import { apiKey as keyFor } from "./credentials.ts";
 import { send } from "./gateway.ts";
 
 export const KAGI_ENDPOINT = "https://kagi.com/api/v1/search";
@@ -99,7 +100,7 @@ export async function kagiSearch(
 	let results = hit;
 	if (results === undefined) {
 		const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
-		const apiKey = process.env.KAGI_API_KEY?.trim();
+		const apiKey = await keyFor("KAGI_API_KEY", signal);
 		if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 		const response = await send(KAGI_ENDPOINT, {
 			method: "POST",
@@ -237,7 +238,8 @@ export async function jinaFetch(
 		};
 		if (args.selector !== undefined) headers["X-Target-Selector"] = args.selector;
 		if (args.noCache) headers["X-No-Cache"] = "true";
-		const apiKey = process.env.JINA_API_KEY?.trim();
+		// Jina works without a key, so a failed 1Password read only means the lower anonymous limits.
+		const apiKey = await keyFor("JINA_API_KEY", signal).catch(() => undefined);
 		if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 		const response = await send(`${reader}/${url.href}`, { headers, signal: signalWithTimeout(signal) });
 		if (!response.ok) throw await responseError(response);
