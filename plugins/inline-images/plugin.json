@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "walterra.inline-images",
+	"version": "0.1.0",
+	"title": "Inline images",
+	"description": "Shows images from tool runs (screenshots, charts, generated pictures) inline in the chat: a show_image tool whose card draws the picture in the transcript, and a prompt section that tells agents to use it.",
+	"icon": "auto_awesome",
+	"default": "off",
+	"requires": ["pi.transcript"]
+}
