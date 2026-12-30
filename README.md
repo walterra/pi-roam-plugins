@@ -18,6 +18,7 @@ pi-roam plugin on walterra.webtools
 | [`webtools`](plugins/webtools/) | `walterra.webtools` | Agent tools for web search (Kagi Search) and fetching pages as Markdown (Jina Reader). |
 | [`thoughtstats`](plugins/thoughtstats/) | `walterra.thoughtstats` | Hides the transcript's thinking text and shows stats in its place: ≈ tokens per thought, live tok/s. |
 | [`todos`](plugins/todos/) | `walterra.todos` | Todo trackers for sessions: an agent-managed checklist with evidence and decisions (also as Inbox requests), a live board, a session chip and pane, comments that reach the agent, and a cross-project Todos app. |
+| [`inline-images`](plugins/inline-images/) | `walterra.inline-images` | Shows images from tool runs inline in the chat: a `show_image` tool with a picture card, and a prompt section that tells agents to use it. |
 
 ## Development
 
