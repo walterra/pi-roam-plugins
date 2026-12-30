@@ -16,11 +16,14 @@ export function DecisionForm({ input, canAnswer, pending, answer, status }: Requ
 	const action = useAction();
 	const hold = useThing(TrackerKind, input.workspace, input.tracker as TrackerId, TRACKER_READ);
 	const write = hold.kind === "ready" ? hold.held.can.write : undefined;
+	// With Write the tracker records the answer as the person's and settles this request with it (`decideResolve`), so
+	// the agent hears of it once; without Write the answer goes to the request alone.
 	const choose = async (chosen: string): Promise<boolean> => {
 		if (chosen === "") return false;
-		// Recorded as the person's; a refusal (already decided elsewhere) does not stop the request from settling.
-		if (write !== undefined)
-			await action.run((ctx) => write.decideResolve({ decision: input.decision, chosen }, ctx));
+		if (write !== undefined) {
+			const result = await action.run((ctx) => write.decideResolve({ decision: input.decision, chosen }, ctx));
+			return result.kind === "done";
+		}
 		await answer({ decision: input.decision, chosen });
 		return true;
 	};
