@@ -8,6 +8,8 @@ const realEnv = { ...process.env };
 // A plain fetch (the stubs below), whatever gateway the machine running the tests has.
 beforeEach(() => {
 	delete process.env.BASH_ENV;
+	// No 1Password lookup, whatever env file the machine running the tests has.
+	process.env.WEBTOOLS_OP_ENV_FILE = "/nonexistent/secrets.env";
 	delete process.env.HTTPS_PROXY;
 	delete process.env.HTTP_PROXY;
 	delete process.env.https_proxy;
