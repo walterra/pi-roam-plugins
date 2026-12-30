@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "walterra.todos",
+	"version": "0.1.0",
+	"title": "Todo trackers",
+	"description": "Todo trackers for Pi Roam sessions: an agent-managed checklist with evidence, decisions and a live board, shared across sessions of a project.",
+	"icon": "task_alt",
+	"default": "off",
+	"requires": ["pi.harness"]
+}
