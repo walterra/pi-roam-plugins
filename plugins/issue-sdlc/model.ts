@@ -1,6 +1,19 @@
 // Data only: the durable shape of a workflow run. The pure transition rules live in engine.ts.
-import { arr, bool, int, obj, oneOf, opt, type Static, str } from "@earendil-works/pi-roam/v1";
-import { RunKind as RunKindV1 } from "./model-v1.ts";
+import {
+	arr,
+	bool,
+	editor,
+	int,
+	method,
+	obj,
+	oneOf,
+	opt,
+	participant,
+	type Static,
+	str,
+	viewer,
+} from "@earendil-works/pi-roam/v1";
+import { messages } from "./messages.ts";
 import { issueSdlcPlugin } from "./plugin.ts";
 
 export const Actor = obj({
@@ -197,20 +210,73 @@ export type RunValue = Static<typeof RunValue>;
 
 export const RunView = issueSdlcPlugin.view("run");
 
-/**
- * Version 2 adds the requesting agent's durable request receipt. Version 1 remains in `model-v1.ts` so existing
- * run values and older contract holders can migrate instead of being reset.
- */
-export const RunKind = RunKindV1.evolve((e) =>
-	e
-		.state("run", RunValue)
-		.result("request_approval", obj({ approval: Approval }))
-		.addMethod(
-			"record_approval_request",
-			obj({ approval: int({ min: 1 }), request: str({ min: 1, max: 200 }) }),
+/** The run thing: one durable value per run, with methods that run the pure transitions in a transaction. */
+export const RunKind = issueSdlcPlugin.thing("run", {
+	version: 1,
+	make: { atLeast: editor },
+	input: RunInput,
+	state: { run: RunValue },
+	methods: {
+		ready: method(obj({ now: opt(int({ min: 0 })) }), obj({ nodes: arr(Node), states: arr(NodeState) })),
+		claim: method(
+			obj({ nodeId: str({ min: 1, max: 200 }), now: opt(int({ min: 0 })), subagent: opt(str({ max: 200 })) }),
+			obj({ attempt: NodeAttempt, node: Node }),
+		),
+		finish: method(
+			obj({
+				attempt: int({ min: 1 }),
+				outcome: oneOf("succeeded", "failed", "cancelled"),
+				now: opt(int({ min: 0 })),
+				error: opt(str({ max: 4000 })),
+				artifact: opt(
+					obj({
+						kind: ArtifactKind,
+						uri: str({ min: 1, max: 4000 }),
+						content: opt(str({ max: 100_000 })),
+					}),
+				),
+			}),
 			obj({}),
-		)
-		.changeTick("write", {
+		),
+		adapt: method(
+			obj({ nodes: arr(Node, { min: 1, max: 500 }), reason: str({ min: 1, max: 2000 }), now: opt(int({ min: 0 })) }),
+			obj({ version: int({ min: 1 }) }),
+		),
+		block: method(
+			obj({ nodeId: str({ min: 1, max: 200 }), reason: str({ min: 1, max: 4000 }), now: opt(int({ min: 0 })) }),
+			obj({ blocker: Blocker }),
+		),
+		unblock: method(obj({ nodeId: str({ min: 1, max: 200 }), now: opt(int({ min: 0 })) }), obj({})),
+		request_approval: method(
+			obj({
+				kind: ApprovalKind,
+				nodeId: opt(str({ min: 1, max: 200 })),
+				question: str({ min: 1, max: 4000 }),
+				graph: opt(arr(Node, { min: 1, max: 500 })),
+				now: opt(int({ min: 0 })),
+			}),
+			obj({ approval: Approval }),
+		),
+		resolve_approval: method(
+			obj({
+				approval: int({ min: 1 }),
+				decision: oneOf("approved", "rejected", "withdrawn"),
+				reason: opt(str({ max: 4000 })),
+				request: opt(str({ min: 1, max: 200 })),
+				now: opt(int({ min: 0 })),
+			}),
+			obj({}),
+		),
+		link_approval_request: method(obj({ approval: int({ min: 1 }), request: str({ min: 1, max: 200 }) }), obj({})),
+		record_approval_request: method(obj({ approval: int({ min: 1 }), request: str({ min: 1, max: 200 }) }), obj({})),
+		replay: method(obj({ deadLetter: int({ min: 1 }), now: opt(int({ min: 0 })) }), obj({})),
+		cancel: method(obj({ nodeId: opt(str({ min: 1, max: 200 })), now: opt(int({ min: 0 })) }), obj({})),
+		tick: method(obj({ now: opt(int({ min: 0 })) }), obj({ expired: arr(int({ min: 1 })) })),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["run", "ready"] as const, atLeast: viewer },
+		write: {
+			label: messages.message("tickWrite"),
 			gives: [
 				"read",
 				"ready",
@@ -227,8 +293,10 @@ export const RunKind = RunKindV1.evolve((e) =>
 				"cancel",
 				"tick",
 			] as const,
-		}),
-);
+			atLeast: participant,
+		},
+	},
+});
 
 export type RunId = import("@earendil-works/pi-roam/v1").IdOf<typeof RunKind>;
 export const RunId = str<RunId>();

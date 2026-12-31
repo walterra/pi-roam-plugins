@@ -32,11 +32,9 @@ import { issueSdlcPlugin } from "./plugin.ts";
 import { ApprovalRequest } from "./requests.ts";
 
 const Value = issueSdlcPlugin.thingValue(RunKind, "state", {
-	version: 2,
+	version: 1,
 	schema: RunValue,
 	empty: emptyRun(),
-	// Version 1 predates `Approval.raisedRequest`; the optional field needs no data rewrite.
-	migrate: (old) => old as RunValue,
 });
 
 function actorOf(caller: {
