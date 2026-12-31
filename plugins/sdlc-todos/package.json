@@ -4,12 +4,6 @@
 	"description": "Optional todo-tracker projection for adaptive SDLC runs: actionable nodes, attempt evidence and approval decisions, with the workflow run remaining authoritative.",
 	"type": "module",
 	"license": "Apache-2.0",
-	"chord": {
-		"external": [
-			"@walterra/pi-roam-plugin-sdlc",
-			"@walterra/pi-roam-plugin-todos"
-		]
-	},
 	"exports": {
 		"./contract": "./contract.ts",
 		"./model": "./model.ts"

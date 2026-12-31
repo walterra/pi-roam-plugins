@@ -610,6 +610,37 @@ export function requestApproval(
 	return { ...approval };
 }
 
+/** Records the requesting agent's request receipt without granting it approval authority. */
+export function recordApprovalRequest(
+	run: RunValue,
+	approvalId: number,
+	request: string,
+	actor: Actor,
+	at = Date.now(),
+): void {
+	required(
+		actor.kind === "agent" && actor.session !== undefined,
+		"only the requesting agent can record an approval request receipt",
+	);
+	const approval = run.approvals.find((candidate) => candidate.id === approvalId);
+	required(approval !== undefined, `approval ${approvalId} not found`);
+	if (approval.raisedRequest === request) return;
+	required(approval.status === "pending", `approval ${approvalId} is not pending`);
+	required(
+		approval.requestedBy.kind === "agent" && approval.requestedBy.session === actor.session,
+		"only the requesting agent can record its approval request receipt",
+	);
+	required(approval.request === undefined, `approval ${approvalId} already has a request`);
+	required(approval.raisedRequest === undefined, `approval ${approvalId} already has a raised request`);
+	required(request.length > 0 && request === request.trim(), "invalid approval request id");
+	approval.raisedRequest = request;
+	append(run, "approval.request_recorded", actor, at, {
+		...(approval.nodeId === undefined ? {} : { nodeId: approval.nodeId }),
+		version: approval.version,
+		data: { approval: approval.id, request },
+	});
+}
+
 /** Links the person-facing request after the worker raises it. The server validates the request before this transition. */
 export function linkApprovalRequest(
 	run: RunValue,
@@ -625,8 +656,13 @@ export function linkApprovalRequest(
 	const approval = run.approvals.find((candidate) => candidate.id === approvalId);
 	required(approval !== undefined && approval.status === "pending", `approval ${approvalId} is not pending`);
 	required(approval.request === undefined, `approval ${approvalId} already has a request`);
+	required(
+		approval.raisedRequest === undefined || approval.raisedRequest === request,
+		"approval request binding changed",
+	);
 	required(request.length > 0 && request === request.trim(), "invalid approval request id");
 	approval.request = request;
+	approval.raisedRequest = request;
 	append(run, "approval.request_linked", actor, at, {
 		...(approval.nodeId === undefined ? {} : { nodeId: approval.nodeId }),
 		version: approval.version,

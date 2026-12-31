@@ -108,6 +108,42 @@ it("enables run-page resolution only after the linked request is answered", asyn
 	assert.equal(held.run?.value.approvals[0]?.status, "approved");
 });
 
+it("gates a raised request receipt until the person answers it", async () => {
+	const page = await componentPage({ as: "participant" });
+	const run = await page.make(RunKind, { name: "issue", input });
+	const question = "Approve this attempt?";
+	const fixture = await makeApprovalRequest({
+		workspace: page.team,
+		run,
+		person: page.person,
+		name: page.name,
+		question,
+		raised: true,
+	});
+	const held = withTicks(
+		await page.host.get(RunKind.contract, { workspace: page.team, thing: run }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	page.show(run, RunView);
+	await page.loaded();
+	assert.equal((await page.screen.findByRole("button", { name: "Approve" })).hasAttribute("disabled"), true);
+	assert.equal((await page.screen.findByRole("button", { name: "Reject" })).hasAttribute("disabled"), true);
+
+	const requestRef = await page.host.get(Request, { request: fixture.request }, context);
+	await requestRef.answer!(
+		{ answer: { approval: fixture.approval.id, decision: "approved", reason: "looks good" } },
+		context,
+	);
+	await page.loaded();
+	assert.equal((await page.screen.findByRole("button", { name: "Approve" })).hasAttribute("disabled"), false);
+	await page.user.click(await page.screen.findByRole("button", { name: "Approve" }));
+	await page.loaded();
+	assert.equal(held.run?.value.approvals[0]?.status, "approved");
+	assert.equal(held.run?.value.approvals[0]?.request, fixture.request);
+	assert.equal(held.run?.value.approvals[0]?.raisedRequest, fixture.request);
+});
+
 it("answers a real request and resolves its run approval from the form", async () => {
 	const page = await componentPage({ as: "participant" });
 	const run = await page.make(RunKind, { name: "issue", input });

@@ -12,12 +12,14 @@ export async function makeApprovalRequest({
 	person,
 	name,
 	question,
+	raised = false,
 }: {
 	readonly workspace: import("@earendil-works/pi-roam/v1").WorkspaceId;
 	readonly run: RunId;
 	readonly person: PersonId;
 	readonly name: string;
 	readonly question: string;
+	readonly raised?: boolean;
 }) {
 	const server = caseServer();
 	const { session } = await server.host.root(async (ctx) => {
@@ -31,6 +33,10 @@ export async function makeApprovalRequest({
 		);
 		const place = await ctx.get(Workspace, { workspace: sessionWorkspace });
 		await place.setRole!({ party: { kind: "agent", session: sessionOf(sessionWorkspace) }, role: "editor" }, ctx);
+		if (raised) {
+			const team = await ctx.get(Workspace, { workspace });
+			await team.setRole!({ party: { kind: "agent", session: sessionOf(sessionWorkspace) }, role: "editor" }, ctx);
+		}
 		return { session: sessionOf(sessionWorkspace) };
 	}, context);
 	const { approval } = await server.host.root(
@@ -39,7 +45,7 @@ export async function makeApprovalRequest({
 			return ref.request_approval!({ kind: "execute", nodeId: "a", question, now: 1 }, ctx);
 		},
 		context,
-		{ principal: { kind: "person", person, name } },
+		{ principal: raised ? { kind: "worker", session } : { kind: "person", person, name } },
 	);
 	const request = await agentAsks(
 		server.host,
@@ -48,5 +54,15 @@ export async function makeApprovalRequest({
 		{ input: { run, approval: approval.id, question: approval.question }, why: question },
 		context,
 	);
-	return { session, request, approval };
+	if (raised) {
+		await server.host.root(
+			async (ctx) => {
+				const ref = await ctx.get(RunKind.contract, { workspace, thing: run });
+				await ref.record_approval_request!({ approval: approval.id, request }, ctx);
+			},
+			context,
+			{ principal: { kind: "worker", session } },
+		);
+	}
+	return { session, request, approval: raised ? { ...approval, raisedRequest: request } : approval };
 }

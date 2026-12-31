@@ -20,6 +20,7 @@ import {
 	MAKER_NOTE,
 	makeAsAgents,
 	type SessionObjects,
+	thingHarness,
 	thingTools,
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
@@ -251,9 +252,10 @@ function requestApproval() {
 						// The durable approval remains pending without a card; a person can still resolve it directly.
 						return { approval };
 					}
-					// The person resolves with this request id. Linking and resolution happen together in the
-					// person-only server method, after the request answer has been verified.
-					return { approval: { ...approval, request: receipt.request } };
+					// Persist the receipt separately from the person's authorization link. The run page uses it
+					// to keep direct resolution gated until the person answers this request.
+					await ref.record_approval_request({ approval: approval.id, request: receipt.request }, ctx);
+					return { approval: { ...approval, raisedRequest: receipt.request } };
 				}, context),
 			),
 	});
@@ -310,6 +312,9 @@ function tick() {
 }
 
 export default defineFacet((_host, self) => {
+	// Publish the kind's own contract through the harness registry. Other plugins can then open runs without
+	// bundling a second copy of this plugin's contract (and its Chord identity).
+	thingHarness(self, RunKind);
 	thingTools(self, RunKind, {
 		description: "Adaptive issue SDLC runs: versioned graphs, attempts, artifacts, blockers and human approvals.",
 		instructions:

@@ -39,7 +39,8 @@ it("registers the worker tools, including request-approval", async () => {
 			nodeId: "a",
 			question: "Approve this attempt?",
 		});
-		return { run, approval };
+		const { run: snapshot } = await tools.walterra__sdlc__run__read({ run });
+		return { run, approval, snapshot };
 	`;
 	h.respond([
 		fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }),
@@ -48,10 +49,13 @@ it("registers the worker tools, including request-approval", async () => {
 	assert.equal((await h.ask("Request an approval.", context)).status, "done");
 	const result = h.results().at(-1);
 	assert.equal(result?.isError, false, result?.text);
-	const { approval } = JSON.parse(result!.text.slice(result!.text.indexOf("{"))) as {
-		approval: { id: number; kind: string; status: string };
+	const { approval, snapshot } = JSON.parse(result!.text.slice(result!.text.indexOf("{"))) as {
+		approval: { id: number; kind: string; status: string; raisedRequest?: string };
+		snapshot: { approvals: { id: number; raisedRequest?: string }[] };
 	};
 	assert.equal(approval.kind, "execute");
 	assert.equal(approval.status, "pending");
 	assert.ok(approval.id >= 1);
+	assert.ok(approval.raisedRequest);
+	assert.equal(snapshot.approvals[0]?.raisedRequest, approval.raisedRequest);
 });

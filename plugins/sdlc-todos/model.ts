@@ -12,10 +12,18 @@ import {
 	str,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
-import { RunId } from "@walterra/pi-roam-plugin-sdlc/contract";
-import { TrackerId } from "@walterra/pi-roam-plugin-todos/contract";
+import type { RunId as SdlcRunId } from "@walterra/pi-roam-plugin-sdlc/contract";
+import type { TrackerId as TodoTrackerId } from "@walterra/pi-roam-plugin-todos/contract";
 import { messages } from "./messages.ts";
 import { sdlcTodosPlugin } from "./plugin.ts";
+
+// These are the public id schemas, not the other plugins' contract handles. Keeping the handles out of this
+// facet lets the installed adapter bundle without a second Chord module instance; the worker gets the real
+// kinds from the harness registry instead.
+export type RunId = SdlcRunId;
+export const RunId = str<RunId>();
+export type TrackerId = TodoTrackerId;
+export const TrackerId = str<TrackerId>();
 
 export const NodeLink = obj({
 	nodeId: str({ min: 1, max: 200 }),

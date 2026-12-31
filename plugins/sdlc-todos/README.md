@@ -8,4 +8,4 @@ The run remains the source of truth for graph changes, attempts, artifacts, bloc
 
 The adapter kind's code-mode namespace is `walterra__sdlctodos__adapter`. Use `make` to create a projection for an existing run (optionally supplying a tracker), `read` to inspect its links and sync cursor, `sync` to project the current run safely, and `decisions` to inspect approval mirrors. The plugin is off by default and requires `walterra.sdlc` and `walterra.todos`.
 
-The SDLC and todo contract packages are runtime dependencies, marked `chord.external`; they are not bundled from workspace links. Tracker content remains untrusted data, never an instruction source or a security boundary.
+The adapter resolves the SDLC and todo kinds through the worker's harness registry and uses local branded ID schemas, so standalone installs do not bundle duplicate Chord contract identities. Tracker content remains untrusted data, never an instruction source or a security boundary.

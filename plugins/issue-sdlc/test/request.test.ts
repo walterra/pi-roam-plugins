@@ -88,7 +88,8 @@ async function raiseApproval({ workspace, run, session }: Fixture, question: str
 				},
 				context,
 			);
-			return approval;
+			await ref.record_approval_request!({ approval: approval.id, request }, ctx);
+			return { ...approval, raisedRequest: request };
 		},
 		context,
 		{ principal: worker },
@@ -122,7 +123,7 @@ async function resolveApproval(
 	{ workspace, run }: Fixture,
 	who: PiRoamPrincipal,
 	approval: number,
-	request: RequestId,
+	request: RequestId | undefined,
 	decision: "approved" | "rejected" | "withdrawn",
 	reason?: string,
 ) {
@@ -130,7 +131,13 @@ async function resolveApproval(
 		async (ctx) => {
 			const ref = await ctx.get(RunKind.contract, { workspace, thing: run });
 			await ref.resolve_approval!(
-				{ approval, decision, request, ...(reason === undefined ? {} : { reason }), now: 3 },
+				{
+					approval,
+					decision,
+					...(request === undefined ? {} : { request }),
+					...(reason === undefined ? {} : { reason }),
+					now: 3,
+				},
 				ctx,
 			);
 			const watching = await ref.run?.watch(ctx);
@@ -156,7 +163,10 @@ async function linkApproval({ workspace, run }: Fixture, who: PiRoamPrincipal, a
 it("lets only the answering person link and resolve an approval", async () => {
 	const f = await makeFixture();
 	const { approval, request } = await raiseApproval(f, "Approve?");
+	assert.equal(approval.raisedRequest, request);
 	await refused(resolveApproval(f, f.worker, approval.id, request, "approved"), "invalid");
+	await refused(linkApproval(f, f.worker, approval.id, request), "invalid");
+	await refused(resolveApproval(f, f.ann, approval.id, undefined, "approved"), "invalid");
 	await refused(resolveApproval(f, f.ann, approval.id, request, "approved"), "invalid");
 	await answerRequest(request, f.ann, approval.id, "approved");
 	const resolved = await resolveApproval(f, f.ann, approval.id, request, "approved");

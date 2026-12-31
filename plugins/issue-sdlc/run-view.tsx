@@ -37,7 +37,8 @@ function ApprovalCard({
 	readonly write: Write | undefined;
 	readonly action: Action;
 }) {
-	const request = useRequest(approval.request as RequestId | undefined);
+	const requestId = approval.request ?? approval.raisedRequest;
+	const request = useRequest(requestId as RequestId | undefined);
 	const view = request.view;
 	const answer = view?.yourAnswer;
 	const answerRecord =
@@ -48,7 +49,7 @@ function ApprovalCard({
 	const decision =
 		recorded === "approved" || recorded === "rejected" || recorded === "withdrawn" ? recorded : undefined;
 	const recordedReason = typeof answerRecord?.reason === "string" ? answerRecord.reason : undefined;
-	const linked = approval.request !== undefined;
+	const linked = requestId !== undefined;
 	const ready = !linked || (view?.outcome?.kind === "resolved" && decision !== undefined);
 	const disabled = (choice: "approved" | "rejected" | "withdrawn") =>
 		write === undefined || action.pending || (linked && (!ready || decision !== choice));
@@ -59,7 +60,7 @@ function ApprovalCard({
 				{
 					approval: approval.id,
 					decision: choice,
-					...(approval.request === undefined ? {} : { request: approval.request }),
+					...(requestId === undefined ? {} : { request: requestId }),
 					...(linked && recordedReason !== undefined ? { reason: recordedReason } : {}),
 				},
 				ctx,
@@ -67,12 +68,12 @@ function ApprovalCard({
 		);
 	};
 	const requestText = !linked
-		? "No linked request is recorded; direct person resolution is available."
+		? "No request receipt is recorded; direct person resolution is available."
 		: view === undefined
-			? `Request ${approval.request}; loading.`
+			? `Request ${requestId}; loading.`
 			: view.outcome?.kind === "resolved"
-				? `Request ${approval.request}; ${decision === undefined ? "another person answered it" : `recorded ${decision}`}.`
-				: `Request ${approval.request}; ${view.outcome?.kind ?? "open"}; answer it before resolving.`;
+				? `Request ${requestId}; ${decision === undefined ? "another person answered it" : `recorded ${decision}`}.`
+				: `Request ${requestId}; ${view.outcome?.kind ?? "open"}; answer it before resolving.`;
 	return (
 		<div data-sdlc-approval={approval.id}>
 			<Text>{`Approval ${approval.id} (${approval.kind}): ${approval.question}`}</Text>

@@ -1,5 +1,12 @@
 // Server facet: one durable value per run and transactional methods over the pure engine.
-import { defineFacet, invalid, Request, type RequestId } from "@earendil-works/pi-roam/v1";
+import {
+	defineFacet,
+	invalid,
+	Request,
+	type RequestId,
+	type SessionId,
+	SessionRequests,
+} from "@earendil-works/pi-roam/v1";
 import { serveRequestTypes, thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
 	adaptGraph,
@@ -11,6 +18,7 @@ import {
 	finishAttempt,
 	linkApprovalRequest,
 	readyNodes,
+	recordApprovalRequest,
 	replayDeadLetter,
 	requestApproval,
 	resolveApproval,
@@ -24,9 +32,11 @@ import { issueSdlcPlugin } from "./plugin.ts";
 import { ApprovalRequest } from "./requests.ts";
 
 const Value = issueSdlcPlugin.thingValue(RunKind, "state", {
-	version: 1,
+	version: 2,
 	schema: RunValue,
 	empty: emptyRun(),
+	// Version 1 predates `Approval.raisedRequest`; the optional field needs no data rewrite.
+	migrate: (old) => old as RunValue,
 });
 
 function actorOf(caller: {
@@ -180,6 +190,24 @@ export default defineFacet((host, self) => {
 						at,
 					);
 				},
+				record_approval_request: async ({ approval, request }, ctx) => {
+					if (actor.kind !== "agent" || actor.session === undefined)
+						throw invalid("args", "sdlc: only the requesting agent can record a request receipt");
+					const target = current().approvals.find((candidate) => candidate.id === approval);
+					if (target === undefined) throw invalid("args", `sdlc: approval ${approval} not found`);
+					// Workers can read their own session's request status, not person-only request cards.
+					// The full input and answer are revalidated by resolve_approval as the answering person.
+					const view = await (await ctx.get(SessionRequests, { session: actor.session as SessionId })).read(
+						{ request: request as RequestId },
+						ctx,
+					);
+					if (view.type !== ApprovalRequest.name)
+						throw invalid("args", "sdlc: approval request does not match this run approval");
+					return change((run) => {
+						recordApprovalRequest(run, approval, request, actor, Date.now());
+						return {};
+					}, ctx);
+				},
 				resolve_approval: async ({ approval, decision, reason, request, now }, ctx) => {
 					if (actor.kind !== "person" || actor.person === undefined)
 						throw invalid("args", "sdlc: only a person can resolve an approval");
@@ -191,16 +219,23 @@ export default defineFacet((host, self) => {
 					if (request !== undefined) {
 						if (target.request !== undefined && request !== target.request)
 							throw invalid("args", "sdlc: the linked approval request id is required");
+						if (target.raisedRequest !== undefined && request !== target.raisedRequest)
+							throw invalid("args", "sdlc: the raised approval request id is required");
 						await verifyRequest(ctx, request, target, decision, reason, actor);
 						expectedRequest = request;
-					} else if (target.request !== undefined) {
-						throw invalid("args", "sdlc: the linked approval request id is required");
+					} else if (target.request !== undefined || target.raisedRequest !== undefined) {
+						throw invalid("args", "sdlc: the raised approval request id is required");
 					}
 					return change(
 						(run) => {
 							const currentApproval = run.approvals.find((candidate) => candidate.id === approval);
 							if (expectedRequest !== undefined) {
 								if (currentApproval?.request !== undefined && currentApproval.request !== expectedRequest)
+									throw new WorkflowError("approval request binding changed");
+								if (
+									currentApproval?.raisedRequest !== undefined &&
+									currentApproval.raisedRequest !== expectedRequest
+								)
 									throw new WorkflowError("approval request binding changed");
 								if (currentApproval?.request === undefined)
 									linkApprovalRequest(run, approval, expectedRequest, actor, at);
