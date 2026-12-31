@@ -1,4 +1,29 @@
-/* The tracker board: Elanor's tokens only. */
+/* Tracker surfaces: ordito controls with Pi Roam's semantic tokens. */
+.container,
+.index {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-inline-size: 0;
+}
+
+.filter {
+	inline-size: 100%;
+	box-sizing: border-box;
+}
+
+.status {
+	color: var(--semantic-color-text-secondary);
+}
+
+.link {
+	color: var(--semantic-color-text-primary);
+	text-decoration: none;
+}
+
+.link:hover {
+	text-decoration: underline;
+}
 
 .view {
 	display: flex;
@@ -11,6 +36,21 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-xsmall);
+}
+
+.todos-progress-bar {
+	inline-size: 100%;
+	block-size: var(--semantic-dimension-size-xsmall);
+}
+
+.decisions {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.error:empty {
+	display: none;
 }
 
 .decision {
@@ -122,6 +162,12 @@
 	grid-row: 1;
 }
 
+.actions > button {
+	inline-size: var(--semantic-dimension-size-small);
+	block-size: var(--semantic-dimension-size-small);
+	padding: 0;
+}
+
 .dropAction {
 	grid-column: 1;
 }
@@ -152,4 +198,34 @@
 .grow {
 	flex: 1;
 	min-inline-size: 0;
+}
+
+.pane,
+.paneTracker {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+.pane {
+	gap: var(--semantic-dimension-space-gap-large);
+}
+
+.paneTitle {
+	font-weight: 600;
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-xsmall);
+}
+
+.chipIcon {
+	display: inline-flex;
+}
+
+.chipWarning {
+	color: var(--semantic-color-text-warning);
 }

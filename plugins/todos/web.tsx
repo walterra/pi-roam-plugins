@@ -11,12 +11,14 @@ import {
 	sidePart,
 	toolCard,
 } from "@earendil-works/pi-roam/v1/web/transcript";
+import { computed, html, type Signal, type TemplateResult } from "@orditojs/core";
 import { DecisionRequest, TodosApp, TrackerKind, TrackerSay, TrackerView } from "./contract.ts";
 import { TrackersPane } from "./contract.web.ts";
 import { DecisionForm } from "./decision-form.tsx";
 import { TodosTile } from "./home-tile.tsx";
 import { TodosHome } from "./index-view.tsx";
 import { messages } from "./messages.ts";
+import { OrditoIsland, type Translate } from "./ordito-island.tsx";
 import { todosPlugin } from "./plugin.ts";
 import { ComposerChip, SessionChip, TrackersPaneView } from "./session-parts.tsx";
 import { TRACKER_READ, TrackerScreen } from "./tracker-view.tsx";
@@ -30,16 +32,28 @@ function arg(call: CardCall, name: string): string | number | undefined {
 
 const tool = (verb: string) => agentTool(TrackerKind.name, verb);
 
+type SaidProps = {
+	readonly about: string;
+	readonly text: string;
+	readonly t: Translate;
+};
+
+function saidView(props: Signal<SaidProps>): TemplateResult {
+	return html`<p data-tracker-said="">
+		<strong>${computed(() =>
+			props().about.startsWith("d-")
+				? props().t("sayAnswer", props().about)
+				: props().t("sayComment", props().about),
+		)}</strong>
+		<br />
+		${computed(() => props().text)}
+	</p>`;
+}
+
 /** A person's comment or answer in the transcript: what it is about, and their words. */
 function Said({ about, text }: { readonly about: string; readonly text: string }) {
 	const { t } = useMessages(messages);
-	return (
-		<p data-tracker-said="">
-			<strong>{about.startsWith("d-") ? t("sayAnswer", about) : t("sayComment", about)}</strong>
-			<br />
-			{text}
-		</p>
-	);
+	return <OrditoIsland props={{ about, text, t: t as unknown as Translate }} view={saidView} />;
 }
 
 export default defineFacet((_host, self) => {
