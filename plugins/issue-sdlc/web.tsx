@@ -1,0 +1,18 @@
+// The run page and the person-facing approval request form.
+
+import { defineFacet } from "@earendil-works/pi-roam/v1";
+import { requestForm, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { ApprovalForm } from "./approval-form.tsx";
+import { RunKind, RunView } from "./contract.ts";
+import { messages } from "./messages.ts";
+import { ApprovalRequest } from "./requests.ts";
+import { RUN_READ, RunScreen } from "./run-view.tsx";
+
+export default defineFacet((_host, self) => {
+	thingPage(self, RunKind, {
+		title: messages.message("runTitle"),
+		icon: TaskAltIcon,
+		views: [{ id: RunView, title: messages.message("runView"), area: "main", component: RunScreen, read: RUN_READ }],
+	});
+	requestForm(self, ApprovalRequest, ApprovalForm);
+});

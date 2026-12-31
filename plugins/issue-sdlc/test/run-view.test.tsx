@@ -1,0 +1,159 @@
+// The run page and approval form in a real browser (`componentPage`): direct person resolution, recorded-choice button
+// state, a linked request gating run-page resolution, and a genuine request answered through the form. Needs Chrome or
+// Chromium (`CHROMIUM_BIN`).
+// Run with `npm run test:page`.
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { BACKGROUND_CONTEXT as context, Request, type RequestId, withTicks } from "@earendil-works/pi-roam/v1";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
+import { ApprovalForm } from "../approval-form.tsx";
+import { RunKind, RunView } from "../contract.ts";
+import { makeApprovalRequest } from "./approval-fixture.node.ts";
+
+const input = { name: "issue", nodes: [{ id: "a", kind: "custom", title: "A", dependsOn: [] }] } as const;
+
+it("resolves an unlinked approval from the run page as a person", async () => {
+	const page = await componentPage({ as: "participant" });
+	const run = await page.make(RunKind, { name: "issue", input });
+	const held = withTicks(
+		await page.host.get(RunKind.contract, { workspace: page.team, thing: run }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	const { approval } = await held.request_approval!(
+		{ kind: "execute", nodeId: "a", question: "Approve this attempt?", now: 1 },
+		context,
+	);
+	page.show(run, RunView);
+	await page.screen.findByText(`Approval ${approval.id} (execute): Approve this attempt?`);
+	await page.user.click(await page.screen.findByRole("button", { name: "Approve" }));
+	await page.screen.findByText("No pending approvals.");
+	assert.equal(held.run?.value.approvals[0]?.status, "approved");
+	assert.equal(held.run?.value.approvals[0]?.decidedBy?.kind, "person");
+});
+
+it("enables only the recorded decision after a request has been answered", async () => {
+	const page = await componentPage({ as: "participant" });
+	const run = await page.make(RunKind, { name: "issue", input });
+	const held = withTicks(
+		await page.host.get(RunKind.contract, { workspace: page.team, thing: run }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	const { approval } = await held.request_approval!(
+		{ kind: "execute", nodeId: "a", question: "Approve this attempt?", now: 1 },
+		context,
+	);
+	page.render(
+		<ApprovalForm
+			request={"fixture-request" as RequestId}
+			workspace={page.team}
+			place="test"
+			openSheet={() => {}}
+			input={{ run, approval: approval.id, question: approval.question }}
+			why="test"
+			asker="test"
+			mine={{ approval: approval.id, decision: "approved" }}
+			progress={{ answered: 1, declined: 0, of: 1 }}
+			compact={false}
+			status="resolved"
+			canAnswer={false}
+			pending={false}
+			failed={false}
+			refreshing={false}
+			draft={undefined}
+			setDraft={() => {}}
+			answer={async () => {}}
+			decline={async () => {}}
+		/>,
+	);
+	await page.loaded();
+	assert.equal((await page.screen.findByRole("button", { name: "Approve" })).hasAttribute("disabled"), false);
+	assert.equal((await page.screen.findByRole("button", { name: "Reject" })).hasAttribute("disabled"), true);
+	assert.equal((await page.screen.findByRole("button", { name: "Withdraw" })).hasAttribute("disabled"), true);
+});
+
+it("enables run-page resolution only after the linked request is answered", async () => {
+	const page = await componentPage({ as: "participant" });
+	const run = await page.make(RunKind, { name: "issue", input });
+	const question = "Approve this attempt?";
+	const fixture = await makeApprovalRequest({
+		workspace: page.team,
+		run,
+		person: page.person,
+		name: page.name,
+		question,
+	});
+	const held = withTicks(
+		await page.host.get(RunKind.contract, { workspace: page.team, thing: run }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	await held.link_approval_request!({ approval: fixture.approval.id, request: fixture.request }, context);
+	page.show(run, RunView);
+	await page.loaded();
+	assert.equal((await page.screen.findByRole("button", { name: "Approve" })).hasAttribute("disabled"), true);
+	assert.equal((await page.screen.findByRole("button", { name: "Reject" })).hasAttribute("disabled"), true);
+
+	const requestRef = await page.host.get(Request, { request: fixture.request }, context);
+	await requestRef.answer!(
+		{ answer: { approval: fixture.approval.id, decision: "approved", reason: "looks good" } },
+		context,
+	);
+	await page.loaded();
+	assert.equal((await page.screen.findByRole("button", { name: "Approve" })).hasAttribute("disabled"), false);
+	assert.equal((await page.screen.findByRole("button", { name: "Reject" })).hasAttribute("disabled"), true);
+	await page.user.click(await page.screen.findByRole("button", { name: "Approve" }));
+	await page.loaded();
+	assert.equal(held.run?.value.approvals[0]?.status, "approved");
+});
+
+it("answers a real request and resolves its run approval from the form", async () => {
+	const page = await componentPage({ as: "participant" });
+	const run = await page.make(RunKind, { name: "issue", input });
+	const question = "Approve this attempt?";
+	const fixture = await makeApprovalRequest({
+		workspace: page.team,
+		run,
+		person: page.person,
+		name: page.name,
+		question,
+	});
+	page.render(
+		<ApprovalForm
+			request={fixture.request}
+			workspace={page.team}
+			place="test"
+			openSheet={() => {}}
+			input={{ run, approval: fixture.approval.id, question }}
+			why={question}
+			asker="agent"
+			mine={undefined}
+			progress={{ answered: 0, declined: 0, of: 1 }}
+			compact={false}
+			status="open"
+			canAnswer={true}
+			pending={false}
+			failed={false}
+			refreshing={false}
+			draft={undefined}
+			setDraft={() => {}}
+			answer={async (answer) => {
+				const held = await page.host.get(Request, { request: fixture.request }, context);
+				await held.answer!({ answer }, context);
+			}}
+			decline={async () => {}}
+		/>,
+	);
+	await page.loaded();
+	await page.user.type(await page.screen.findByPlaceholderText("Reason (optional)"), "looks good");
+	await page.user.click(await page.screen.findByRole("button", { name: "Approve" }));
+	await page.loaded();
+
+	const runRef = await page.host.get(RunKind.contract, { workspace: page.team, thing: run }, context);
+	assert.equal(runRef.run?.value.approvals[0]?.status, "approved");
+	assert.equal(runRef.run?.value.approvals[0]?.request, fixture.request);
+	assert.equal(runRef.run?.value.approvals[0]?.decidedBy?.person, page.person);
+	const requestRef = await page.host.get(Request, { request: fixture.request }, context);
+	assert.equal((await requestRef.read!({}, context)).outcome?.kind, "resolved");
+});

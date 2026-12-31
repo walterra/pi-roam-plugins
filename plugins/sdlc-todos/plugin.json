@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "walterra.sdlctodos",
+	"version": "0.1.0",
+	"title": "SDLC todo projection",
+	"description": "Optional todo-tracker projection for adaptive SDLC runs: actionable nodes, attempt evidence and approval decisions, with the workflow run remaining authoritative.",
+	"icon": "task_alt",
+	"default": "off",
+	"requires": ["pi.harness", "walterra.sdlc", "walterra.todos"]
+}
