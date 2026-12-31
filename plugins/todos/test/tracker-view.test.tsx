@@ -19,6 +19,12 @@ it("adds an item as the person's, ticks it and reopens it, and drops another wit
 	await page.user.click(await page.screen.findByRole("button", { name: "Add" }));
 	await waitFor(() => assert.equal(row(1)?.dataset.trackerStatus, "open"));
 	assert.match(row(1)?.textContent ?? "", /added by you/);
+	for (const name of ["Drop", "Comment", "Sub-item"]) {
+		const button = await page.screen.findByRole("button", { name });
+		assert.equal(button.getAttribute("data-icon-button"), "");
+		assert.ok(button.querySelector("svg"));
+		assert.equal(button.textContent?.trim(), "");
+	}
 	await page.user.click(await page.screen.findByRole("checkbox", { name: /Mark done: ship it/ }));
 	await waitFor(() => assert.equal(row(1)?.dataset.trackerStatus, "done"));
 	assert.equal(document.querySelector("[data-tracker-progress]")?.getAttribute("data-tracker-progress"), "1/1");
@@ -29,6 +35,46 @@ it("adds an item as the person's, ticks it and reopens it, and drops another wit
 	await page.user.click(await page.screen.findByRole("button", { name: "Save" }));
 	await waitFor(() => assert.equal(row(1)?.dataset.trackerStatus, "dropped"));
 	assert.match(row(1)?.textContent ?? "", /dropped: not needed/);
+	const reopen = await page.screen.findByRole("button", { name: "Reopen" });
+	assert.equal(reopen.getAttribute("data-icon-button"), "");
+	assert.ok(reopen.querySelector("svg"));
+	assert.equal(reopen.textContent?.trim(), "");
+});
+
+it("aligns action icons in fixed columns across open, child, done, and dropped rows", async () => {
+	const page = await componentPage({ as: "participant" });
+	const tracker = await page.make(TrackerKind, { name: "release" });
+	const held = withTicks(
+		await page.host.get(TrackerKind.contract, { workspace: page.team, thing: tracker }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	await held.add({ text: "parent" }, context);
+	await held.add({ text: "child", parent: 1 }, context);
+	await held.add({ text: "open" }, context);
+	await held.add({ text: "done" }, context);
+	await held.check({ id: 4, evidence: "done" }, context);
+	await held.add({ text: "dropped one" }, context);
+	await held.drop({ id: 5, reason: "demo" }, context);
+	await held.add({ text: "dropped two" }, context);
+	await held.drop({ id: 6, reason: "demo" }, context);
+	page.show(tracker, TrackerView);
+	await waitFor(() => assert.ok(row(1) && row(6)));
+	const actionX = (id: number, label: string) => {
+		const button = row(id)?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+		assert.ok(button, `missing ${label} action on item ${id}`);
+		return button.getBoundingClientRect().x;
+	};
+	assert.equal(actionX(1, "Drop"), actionX(2, "Drop"));
+	assert.equal(actionX(1, "Drop"), actionX(3, "Drop"));
+	assert.equal(actionX(1, "Comment"), actionX(2, "Comment"));
+	assert.equal(actionX(1, "Comment"), actionX(3, "Comment"));
+	assert.equal(actionX(1, "Comment"), actionX(4, "Comment"));
+	assert.equal(actionX(1, "Sub-item"), actionX(3, "Sub-item"));
+	assert.equal(actionX(5, "Reopen"), actionX(6, "Reopen"));
+	assert.notEqual(actionX(1, "Drop"), actionX(1, "Comment"));
+	assert.notEqual(actionX(1, "Comment"), actionX(1, "Sub-item"));
+	assert.notEqual(actionX(1, "Sub-item"), actionX(5, "Reopen"));
 });
 
 it("shows a pending decision, answers it from an option, and ticks past it", async () => {

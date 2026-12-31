@@ -71,13 +71,21 @@
 	gap: var(--semantic-dimension-space-gap-xsmall);
 }
 
-.child {
+.main {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.child .main {
 	padding-inline-start: var(--semantic-dimension-space-gap-large);
 }
 
 .line {
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 	gap: var(--semantic-dimension-space-gap-small);
 }
 
@@ -102,14 +110,43 @@
 }
 
 .actions {
-	display: flex;
+	display: grid;
+	grid-template-columns: repeat(4, var(--semantic-dimension-size-small));
 	gap: var(--semantic-dimension-space-gap-xsmall);
+	align-items: center;
+	justify-items: center;
+	flex: none;
+}
+
+.actions > * {
+	grid-row: 1;
+}
+
+.dropAction {
+	grid-column: 1;
+}
+
+.commentAction {
+	grid-column: 2;
+}
+
+.childAction {
+	grid-column: 3;
+}
+
+.reopenAction {
+	grid-column: 4;
 }
 
 .form {
 	display: flex;
 	gap: var(--semantic-dimension-space-gap-small);
 	padding-inline-start: var(--semantic-dimension-space-gap-large);
+}
+
+.child .meta,
+.child .form {
+	padding-inline-start: calc(var(--semantic-dimension-space-gap-large) + var(--semantic-dimension-space-gap-large));
 }
 
 .grow {

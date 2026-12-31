@@ -2,9 +2,18 @@
 // items and answers go through the kind's methods, so they meet the same rules as the agent's calls; a person's tick
 // never waits for a decision. Without Write the board only reads.
 
-import { Button, Checkbox, Input, Meter, Stack, Text } from "@earendil-works/elanor-react";
+import { Button, Checkbox, IconButton, Input, Meter, Stack, Text } from "@earendil-works/elanor-react";
 import { type Context, type SessionId, sessionOf } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	ChatBubbleIcon,
+	DeleteIcon,
+	ErrorLine,
+	SubdirectoryArrowRightIcon,
+	type ThingViewProps,
+	UndoIcon,
+	useAction,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import type { TrackerKind } from "./contract.ts";
 import { DecisionChoice } from "./decision-choice.tsx";
@@ -188,55 +197,61 @@ function ItemRow({
 			data-tracker-status={item.status}
 		>
 			<div className={`${styles.line} ${closed ? styles.closed : ""}`}>
-				<Checkbox.Root
-					aria-label={closed ? t("itemReopen", item.text) : t("itemDone", item.text)}
-					checked={item.status === "done"}
-					disabled={write === undefined || item.status === "dropped"}
-					onCheckedChange={(checked: boolean) =>
-						void action.overlap((ctx) =>
-							checked ? write?.check({ id: item.id }, ctx) : write?.reopen({ id: item.id }, ctx),
-						)
-					}
-				>
-					<Checkbox.Indicator />
-				</Checkbox.Root>
-				<Text className={styles.text}>{`#${item.id} ${item.text}`}</Text>
+				<span className={styles.main}>
+					<Checkbox.Root
+						aria-label={closed ? t("itemReopen", item.text) : t("itemDone", item.text)}
+						checked={item.status === "done"}
+						disabled={write === undefined || item.status === "dropped"}
+						onCheckedChange={(checked: boolean) =>
+							void action.overlap((ctx) =>
+								checked ? write?.check({ id: item.id }, ctx) : write?.reopen({ id: item.id }, ctx),
+							)
+						}
+					>
+						<Checkbox.Indicator />
+					</Checkbox.Root>
+					<Text className={styles.text}>{`#${item.id} ${item.text}`}</Text>
+				</span>
 				{write !== undefined && (
 					<span className={styles.actions}>
 						{item.status === "dropped" ? (
-							<Button
-								density="compact"
-								hierarchy="tertiary"
+							<IconButton
+								className={styles.reopenAction}
+								aria-label={t("reopen")}
+								title={t("reopen")}
 								onClick={() => void action.run((ctx) => write.reopen({ id: item.id }, ctx))}
 							>
-								{t("reopen")}
-							</Button>
+								<UndoIcon />
+							</IconButton>
 						) : (
 							<>
 								{!closed && (
-									<Button
-										density="compact"
-										hierarchy="tertiary"
+									<IconButton
+										className={styles.dropAction}
+										aria-label={t("drop")}
+										title={t("drop")}
 										onClick={() => setEditing({ id: item.id, mode: "drop" })}
 									>
-										{t("drop")}
-									</Button>
+										<DeleteIcon />
+									</IconButton>
 								)}
-								<Button
-									density="compact"
-									hierarchy="tertiary"
+								<IconButton
+									className={styles.commentAction}
+									aria-label={t("comment")}
+									title={t("comment")}
 									onClick={() => setEditing({ id: item.id, mode: "note" })}
 								>
-									{t("comment")}
-								</Button>
+									<ChatBubbleIcon />
+								</IconButton>
 								{parentOpen && (
-									<Button
-										density="compact"
-										hierarchy="tertiary"
+									<IconButton
+										className={styles.childAction}
+										aria-label={t("child")}
+										title={t("child")}
 										onClick={() => setEditing({ id: item.id, mode: "child" })}
 									>
-										{t("child")}
-									</Button>
+										<SubdirectoryArrowRightIcon />
+									</IconButton>
 								)}
 							</>
 						)}
