@@ -197,23 +197,26 @@ function ItemRow({
 			data-tracker-status={item.status}
 		>
 			<div className={`${styles.line} ${closed ? styles.closed : ""}`}>
-				<Checkbox.Root
-					aria-label={closed ? t("itemReopen", item.text) : t("itemDone", item.text)}
-					checked={item.status === "done"}
-					disabled={write === undefined || item.status === "dropped"}
-					onCheckedChange={(checked: boolean) =>
-						void action.overlap((ctx) =>
-							checked ? write?.check({ id: item.id }, ctx) : write?.reopen({ id: item.id }, ctx),
-						)
-					}
-				>
-					<Checkbox.Indicator />
-				</Checkbox.Root>
-				<Text className={styles.text}>{`#${item.id} ${item.text}`}</Text>
+				<span className={styles.main}>
+					<Checkbox.Root
+						aria-label={closed ? t("itemReopen", item.text) : t("itemDone", item.text)}
+						checked={item.status === "done"}
+						disabled={write === undefined || item.status === "dropped"}
+						onCheckedChange={(checked: boolean) =>
+							void action.overlap((ctx) =>
+								checked ? write?.check({ id: item.id }, ctx) : write?.reopen({ id: item.id }, ctx),
+							)
+						}
+					>
+						<Checkbox.Indicator />
+					</Checkbox.Root>
+					<Text className={styles.text}>{`#${item.id} ${item.text}`}</Text>
+				</span>
 				{write !== undefined && (
 					<span className={styles.actions}>
 						{item.status === "dropped" ? (
 							<IconButton
+								className={styles.reopenAction}
 								aria-label={t("reopen")}
 								title={t("reopen")}
 								onClick={() => void action.run((ctx) => write.reopen({ id: item.id }, ctx))}
@@ -224,6 +227,7 @@ function ItemRow({
 							<>
 								{!closed && (
 									<IconButton
+										className={styles.dropAction}
 										aria-label={t("drop")}
 										title={t("drop")}
 										onClick={() => setEditing({ id: item.id, mode: "drop" })}
@@ -232,6 +236,7 @@ function ItemRow({
 									</IconButton>
 								)}
 								<IconButton
+									className={styles.commentAction}
 									aria-label={t("comment")}
 									title={t("comment")}
 									onClick={() => setEditing({ id: item.id, mode: "note" })}
@@ -240,6 +245,7 @@ function ItemRow({
 								</IconButton>
 								{parentOpen && (
 									<IconButton
+										className={styles.childAction}
 										aria-label={t("child")}
 										title={t("child")}
 										onClick={() => setEditing({ id: item.id, mode: "child" })}
