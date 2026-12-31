@@ -224,6 +224,8 @@ it("lists every tracker below a place with its progress and the decisions waitin
 		);
 	await waitFor(() => assert.match(rowOf("release")?.textContent ?? "", /1 of 2 done · 1 decision waiting/));
 	assert.ok(rowOf("docs"));
+	const link = rowOf("release")?.querySelector<HTMLAnchorElement>("a");
+	assert.equal(new URL(link?.href ?? "http://localhost").searchParams.get("view"), TrackerView);
 	await page.user.type(await page.screen.findByPlaceholderText("Filter by name"), "rel");
 	await waitFor(() => assert.equal(rowOf("docs"), undefined));
 	assert.ok(rowOf("release"));

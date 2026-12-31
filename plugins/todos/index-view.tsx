@@ -14,7 +14,7 @@ import {
 	useTargetNames,
 } from "@earendil-works/pi-roam/v1/web";
 import { computed, html, keyed, type Signal, signal, type TemplateResult } from "@orditojs/core";
-import { AllTrackers, TrackerKind } from "./contract.ts";
+import { AllTrackers, TrackerKind, TrackerView } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { OrditoIsland, type Translate, useOrditoAction } from "./ordito-island.tsx";
 import { progressTemplate, rawButton, type Styles } from "./ordito-ui.tsx";
@@ -191,7 +191,10 @@ export function TrackersIndex({ workspace }: { readonly workspace: WorkspaceId }
 						id: row.row,
 						name: row.name,
 						place: names.workspaces.get(row.parent)?.name,
-						href: links.href({ kind: "thing", workspace: row.parent, thing: row.row }),
+						href: links.href(
+							{ kind: "thing", workspace: row.parent, thing: row.row },
+							{ kind: "view", view: TrackerView },
+						),
 						summary,
 					};
 				})
