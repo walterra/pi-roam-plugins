@@ -19,6 +19,12 @@ it("adds an item as the person's, ticks it and reopens it, and drops another wit
 	await page.user.click(await page.screen.findByRole("button", { name: "Add" }));
 	await waitFor(() => assert.equal(row(1)?.dataset.trackerStatus, "open"));
 	assert.match(row(1)?.textContent ?? "", /added by you/);
+	for (const name of ["Drop", "Comment", "Sub-item"]) {
+		const button = await page.screen.findByRole("button", { name });
+		assert.equal(button.getAttribute("data-icon-button"), "");
+		assert.ok(button.querySelector("svg"));
+		assert.equal(button.textContent?.trim(), "");
+	}
 	await page.user.click(await page.screen.findByRole("checkbox", { name: /Mark done: ship it/ }));
 	await waitFor(() => assert.equal(row(1)?.dataset.trackerStatus, "done"));
 	assert.equal(document.querySelector("[data-tracker-progress]")?.getAttribute("data-tracker-progress"), "1/1");
@@ -29,6 +35,10 @@ it("adds an item as the person's, ticks it and reopens it, and drops another wit
 	await page.user.click(await page.screen.findByRole("button", { name: "Save" }));
 	await waitFor(() => assert.equal(row(1)?.dataset.trackerStatus, "dropped"));
 	assert.match(row(1)?.textContent ?? "", /dropped: not needed/);
+	const reopen = await page.screen.findByRole("button", { name: "Reopen" });
+	assert.equal(reopen.getAttribute("data-icon-button"), "");
+	assert.ok(reopen.querySelector("svg"));
+	assert.equal(reopen.textContent?.trim(), "");
 });
 
 it("shows a pending decision, answers it from an option, and ticks past it", async () => {

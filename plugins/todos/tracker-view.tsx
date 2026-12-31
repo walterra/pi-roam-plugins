@@ -2,9 +2,18 @@
 // items and answers go through the kind's methods, so they meet the same rules as the agent's calls; a person's tick
 // never waits for a decision. Without Write the board only reads.
 
-import { Button, Checkbox, Input, Meter, Stack, Text } from "@earendil-works/elanor-react";
+import { Button, Checkbox, IconButton, Input, Meter, Stack, Text } from "@earendil-works/elanor-react";
 import { type Context, type SessionId, sessionOf } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	ChatBubbleIcon,
+	DeleteIcon,
+	ErrorLine,
+	SubdirectoryArrowRightIcon,
+	type ThingViewProps,
+	UndoIcon,
+	useAction,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import type { TrackerKind } from "./contract.ts";
 import { DecisionChoice } from "./decision-choice.tsx";
@@ -204,39 +213,39 @@ function ItemRow({
 				{write !== undefined && (
 					<span className={styles.actions}>
 						{item.status === "dropped" ? (
-							<Button
-								density="compact"
-								hierarchy="tertiary"
+							<IconButton
+								aria-label={t("reopen")}
+								title={t("reopen")}
 								onClick={() => void action.run((ctx) => write.reopen({ id: item.id }, ctx))}
 							>
-								{t("reopen")}
-							</Button>
+								<UndoIcon />
+							</IconButton>
 						) : (
 							<>
 								{!closed && (
-									<Button
-										density="compact"
-										hierarchy="tertiary"
+									<IconButton
+										aria-label={t("drop")}
+										title={t("drop")}
 										onClick={() => setEditing({ id: item.id, mode: "drop" })}
 									>
-										{t("drop")}
-									</Button>
+										<DeleteIcon />
+									</IconButton>
 								)}
-								<Button
-									density="compact"
-									hierarchy="tertiary"
+								<IconButton
+									aria-label={t("comment")}
+									title={t("comment")}
 									onClick={() => setEditing({ id: item.id, mode: "note" })}
 								>
-									{t("comment")}
-								</Button>
+									<ChatBubbleIcon />
+								</IconButton>
 								{parentOpen && (
-									<Button
-										density="compact"
-										hierarchy="tertiary"
+									<IconButton
+										aria-label={t("child")}
+										title={t("child")}
 										onClick={() => setEditing({ id: item.id, mode: "child" })}
 									>
-										{t("child")}
-									</Button>
+										<SubdirectoryArrowRightIcon />
+									</IconButton>
 								)}
 							</>
 						)}
