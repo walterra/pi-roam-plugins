@@ -10,6 +10,12 @@ The run kind's code-mode namespace is `walterra__sdlc__run`. Use `make` to creat
 
 High-impact graph changes require a person-approved `graph` approval. The requesting agent records an opaque receipt for its raised request, but only a person can link or resolve the approval or cancel a whole run. A classifier or issue author association is never an authorization boundary.
 
+## Workflow graph MVP
+
+The run page includes a read-only Ordito `graphChart` visualization of the current graph version. A deterministic layered layout places independent branches and dependencies; node labels, status, attempts, blockers, and human gates come from the durable run snapshot. Ordinary run updates reuse the mounted view, while a graph-version change remounts it with a fresh layout.
+
+The MVP intentionally does not provide pan/zoom, node selection/editing, automatic layout, large-graph windowing, or SSR. It uses `@orditojs/charts@0.2.0` and one shared `@orditojs/core@0.11.4` instance. Workflow mutations and high-impact graph approvals remain in the existing Pi Roam server methods.
+
 ## Local issue-to-PR simulation
 
 `npm run test:simulation` runs a credential-free end-to-end mock. It intakes a local issue list into one SDLC run per issue, executes implement/test attempts with durable artifacts, answers a person approval in the test harness, and records a simulated PR as a local URL artifact. It never calls GitHub or creates a real PR.

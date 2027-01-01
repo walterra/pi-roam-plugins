@@ -5,6 +5,8 @@ import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import type { RequestId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, type ThingViewProps, useAction, useRequest } from "@earendil-works/pi-roam/v1/web";
 import type { Approval, RunKind } from "./contract.ts";
+import { OrditoIsland } from "./ordito-island.tsx";
+import { workflowGraphView } from "./workflow-graph-ordito.tsx";
 
 export const RUN_READ = ["run"] as const;
 type Props = ThingViewProps<typeof RunKind, typeof RUN_READ>;
@@ -19,6 +21,7 @@ export function RunScreen({ held }: Props) {
 		<Stack gap="medium" data-sdlc-run="">
 			<Text>{`${run.name} · ${run.status} · graph ${run.currentVersion}`}</Text>
 			<Text>{`${run.states.filter((state) => state.status === "running").length} running · ${run.deadLetters.filter((dead) => dead.replayedAt === undefined).length} dead letters`}</Text>
+			<OrditoIsland props={run} revision={run.currentVersion} view={workflowGraphView} />
 			{pending.length === 0 ? <Text>No pending approvals.</Text> : null}
 			{pending.map((approval) => (
 				<ApprovalCard approval={approval} write={held.can.write} action={action} key={approval.id} />

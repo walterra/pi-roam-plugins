@@ -7,7 +7,7 @@ import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context, Request, type RequestId, withTicks } from "@earendil-works/pi-roam/v1";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { ApprovalForm } from "../approval-form.tsx";
-import { RunKind, RunView } from "../contract.ts";
+import { type Node, RunKind, RunView } from "../contract.ts";
 import { makeApprovalRequest } from "./approval-fixture.node.ts";
 
 const input = { name: "issue", nodes: [{ id: "a", kind: "custom", title: "A", dependsOn: [] }] } as const;
@@ -192,4 +192,40 @@ it("answers a real request and resolves its run approval from the form", async (
 	assert.equal(runRef.run?.value.approvals[0]?.decidedBy?.person, page.person);
 	const requestRef = await page.host.get(Request, { request: fixture.request }, context);
 	assert.equal((await requestRef.read!({}, context)).outcome?.kind, "resolved");
+});
+
+it("renders and updates a read-only workflow graph", async () => {
+	const page = await componentPage({ as: "participant" });
+	const graphInput = {
+		name: "graph",
+		nodes: [
+			{ id: "implement", kind: "implement", title: "Implement", dependsOn: [] },
+			{ id: "test", kind: "test", title: "Test", dependsOn: ["implement"] },
+			{ id: "pr", kind: "pr", title: "Open PR", dependsOn: ["test"], gate: "human" },
+		],
+	} as const;
+	const run = await page.make(RunKind, { name: "graph", input: graphInput });
+	page.show(run, RunView);
+	await page.screen.findByText("Implement");
+	await page.screen.findByText("Test");
+	await page.screen.findByText("Open PR");
+
+	const held = withTicks(
+		await page.host.get(RunKind.contract, { workspace: page.team, thing: run }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	const claimed = await held.claim!({ nodeId: "implement", now: 1 }, context);
+	await page.screen.findByText("running · attempt 1");
+	await held.finish!({ attempt: claimed.attempt.id, outcome: "succeeded", now: 2 }, context);
+	await page.screen.findByText("succeeded · attempt 1");
+
+	const renamed: Node[] = graphInput.nodes.map((node) => ({
+		...node,
+		title: node.id === "implement" ? "Implement v2" : node.title,
+		dependsOn: [...node.dependsOn],
+	}));
+	await held.adapt!({ nodes: renamed, reason: "Rename", now: 3 }, context);
+	await page.screen.findByText("Implement v2");
+	assert.equal(page.screen.queryByText("Implement"), null);
 });
