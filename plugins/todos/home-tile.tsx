@@ -1,4 +1,4 @@
-// The Todos app's tile on Home: its title, a checklist on the brand's pixel grid, and the address it opens.
+// The Todos app's tile on Home: its title, a checklist on a pixel grid, and the address it opens.
 
 import { homePath, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { HomeTileProps, PixelGlyph } from "@earendil-works/pi-roam/v1/web/home";

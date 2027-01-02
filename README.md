@@ -2,6 +2,12 @@
 
 walterra's plugins for [Pi Roam](https://earendil.com/posts/pi-roam/) (`@earendil-works/pi-roam`). Every plugin ships with `"default": "off"`, so adding this repository once lists them under **Settings → This Pi → Plugins** and each is switched on when wanted.
 
+## Trademark notice
+
+Pi is a trademark of Earendil Inc. This project is not affiliated with, endorsed by, or sponsored by Earendil Inc.
+
+See the [Pi Trademark Policy](https://earendil.com/posts/pi-trademark-policy/).
+
 ## Install
 
 From the **Plugins** view in Pi Roam (**Add plugin**), enter `git:github.com/walterra/pi-roam-plugins`, or from the CLI:

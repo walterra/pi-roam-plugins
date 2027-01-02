@@ -1,6 +1,6 @@
 #!/bin/sh
 # Plugin tests that build a worker facet (`kindServer().giving`/`worker`, `testHarness`) fail with "a package's file,
-# imported by path" while Pi Roam's package lies inside this repository's node_modules: the plugin build takes the
+# imported by path" while the Pi Roam package lies inside this repository's node_modules: the plugin build takes the
 # repository as the plugin's root, and refuses the API files it finds inside it. This puts an install of Pi Roam outside
 # the repository (~/.cache/pi-roam-test) and links node_modules to it. Run it after every `npm install`.
 set -e
