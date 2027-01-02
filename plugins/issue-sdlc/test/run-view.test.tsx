@@ -194,7 +194,35 @@ it("answers a real request and resolves its run approval from the form", async (
 	assert.equal((await requestRef.read!({}, context)).outcome?.kind, "resolved");
 });
 
-it("renders and updates a read-only workflow graph", async () => {
+it("windows large graphs and retains node DOM identity", async () => {
+	const page = await componentPage({ as: "participant" });
+	const nodes: Node[] = Array.from({ length: 80 }, (_, index) => ({
+		id: `n${index}`,
+		kind: "custom",
+		title: `Node ${index}`,
+		dependsOn: index === 0 ? [] : [`n${index - 1}`],
+	}));
+	const run = await page.make(RunKind, { name: "large", input: { name: "large", nodes } });
+	page.show(run, RunView);
+	await page.screen.findByText("Node 0");
+	const rendered = document.querySelectorAll("[data-node-id]").length;
+	assert.ok(rendered > 0 && rendered < nodes.length, `rendered ${rendered} of ${nodes.length} nodes`);
+	assert.equal(page.screen.queryByText("Node 79"), null);
+	const first = document.querySelector('[data-node-id="n0"]');
+	assert.ok(first !== null);
+	await page.user.click(await page.screen.findByRole("button", { name: /Node Node 0/ }));
+	await page.screen.findByText("Selected node");
+	const held = withTicks(
+		await page.host.get(RunKind.contract, { workspace: page.team, thing: run }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	await held.claim!({ nodeId: "n0", now: 1 }, context);
+	await page.screen.findByText("running · attempt 1");
+	assert.equal(document.querySelector('[data-node-id="n0"]'), first);
+});
+
+it("renders and updates an interactive workflow graph", async () => {
 	const page = await componentPage({ as: "participant" });
 	const graphInput = {
 		name: "graph",
@@ -215,10 +243,19 @@ it("renders and updates a read-only workflow graph", async () => {
 	const viewport = document.querySelector("[data-sdlc-graph-viewport]");
 	const svg = viewport?.querySelector("svg");
 	assert.ok(viewport !== null && svg !== null && svg !== undefined);
+	assert.equal(svg.getAttribute("data-graph-mode"), "interactive");
+	assert.equal(svg.getAttribute("data-graph-windowing"), "true");
+	assert.equal(svg.getAttribute("data-graph-pan-zoom"), "true");
 	const bounds = svg.getBoundingClientRect();
 	assert.ok(bounds.width >= 500, `graph width was ${bounds.width}`);
 	assert.ok(bounds.height >= 300, `graph height was ${bounds.height}`);
 	assert.ok(Number.parseFloat(getComputedStyle(viewport).height) >= 360);
+
+	const implementControl = await page.screen.findByRole("button", { name: /Node Implement/ });
+	await page.user.click(implementControl);
+	await page.screen.findByText("Selected node");
+	await page.screen.findByText("implement");
+	assert.equal(implementControl.getAttribute("data-selected"), "true");
 
 	const held = withTicks(
 		await page.host.get(RunKind.contract, { workspace: page.team, thing: run }, context),
@@ -229,6 +266,21 @@ it("renders and updates a read-only workflow graph", async () => {
 	await page.screen.findByText("running · attempt 1");
 	await held.finish!({ attempt: claimed.attempt.id, outcome: "succeeded", now: 2 }, context);
 	await page.screen.findByText("succeeded · attempt 1");
+
+	const transform = () => document.querySelector("[data-graph-viewport]")?.getAttribute("transform");
+	const initialTransform = transform();
+	implementControl.focus();
+	await page.user.keyboard("+");
+	assert.notEqual(transform(), initialTransform);
+	const zoomedTransform = transform();
+	await page.user.keyboard("{Shift>}{ArrowRight}{/Shift}");
+	assert.notEqual(transform(), zoomedTransform);
+	await page.user.keyboard("0");
+	assert.equal(transform(), "translate(0 0) scale(1)");
+	await page.user.keyboard("{Escape}");
+	await page.screen.findByText(
+		"Select a node to inspect its status, attempts, blockers, dependencies, and approvals.",
+	);
 
 	const renamed: Node[] = graphInput.nodes.map((node) => ({
 		...node,

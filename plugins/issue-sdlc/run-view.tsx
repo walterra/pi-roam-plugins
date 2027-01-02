@@ -4,9 +4,12 @@
 import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import type { RequestId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, type ThingViewProps, useAction, useRequest } from "@earendil-works/pi-roam/v1/web";
+import type { GraphSvgTemplate } from "@orditojs/graph";
+import { useCallback, useRef, useState } from "react";
 import type { Approval, RunKind } from "./contract.ts";
 import { OrditoIsland } from "./ordito-island.tsx";
 import styles from "./run-view.module.css";
+import { nodeDetail, nodeStatus, nodeStatusLine } from "./workflow-graph-model.ts";
 import { workflowGraphView } from "./workflow-graph-ordito.tsx";
 
 export const RUN_READ = ["run"] as const;
@@ -17,6 +20,26 @@ type Action = ReturnType<typeof useAction>;
 export function RunScreen({ held }: Props) {
 	const run = held.data.run;
 	const action = useAction(held);
+	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const selectedIdRef = useRef<string | null>(null);
+	const handleGraphMount = useCallback((view: GraphSvgTemplate) => {
+		const previous = selectedIdRef.current;
+		if (previous !== null && view.graph.node(previous) !== undefined) view.graph.select(previous);
+		const publish = () => {
+			const id = view.graph.selected.peek();
+			selectedIdRef.current = id;
+			setSelectedId(id);
+		};
+		publish();
+		return view.graph.selected.subscribe(publish);
+	}, []);
+	const currentNodes = run.versions.find((version) => version.version === run.currentVersion)?.nodes ?? [];
+	const selectedNode = currentNodes.find((node) => node.id === selectedId);
+	const pendingForSelected =
+		selectedNode === undefined
+			? 0
+			: run.approvals.filter((approval) => approval.nodeId === selectedNode.id && approval.status === "pending")
+					.length;
 	const pending = run.approvals.filter((approval) => approval.status === "pending");
 	const running = run.states.filter((state) => state.status === "running").length;
 	const dead = run.deadLetters.filter((dead) => dead.replayedAt === undefined).length;
@@ -37,24 +60,76 @@ export function RunScreen({ held }: Props) {
 					<Badge label={`${pending.length} pending approvals`} tone={pending.length > 0 ? "warning" : "success"} />
 				</div>
 			</header>
-			<section className={styles.graphPanel} aria-label="Workflow graph">
-				<div className={styles.panelHeader}>
-					<div>
-						<h2 className={styles.panelTitle}>Workflow graph</h2>
-						<div className={styles.panelMeta}>Read-only · graph {run.currentVersion}</div>
+			<div className={styles.graphLayout}>
+				<section className={styles.graphPanel} aria-label="Workflow graph">
+					<div className={styles.panelHeader}>
+						<div>
+							<h2 className={styles.panelTitle}>Workflow graph</h2>
+							<div className={styles.panelMeta}>View-only · graph {run.currentVersion}</div>
+						</div>
+						<div className={styles.legend}>
+							<span className={styles.legendItem}>
+								<span className={styles.legendDot} />
+								Select · pan · zoom
+							</span>
+							<span className={styles.legendItem}>Select for attempt · blocker</span>
+						</div>
 					</div>
-					<div className={styles.legend}>
-						<span className={styles.legendItem}>
-							<span className={styles.legendDot} />
-							Running / ready
-						</span>
-						<span className={styles.legendItem}>Status · attempt · blocker</span>
+					<div className={styles.graphViewport} data-sdlc-graph-viewport="">
+						<OrditoIsland
+							props={run}
+							revision={run.currentVersion}
+							view={workflowGraphView}
+							onMount={handleGraphMount}
+						/>
 					</div>
-				</div>
-				<div className={styles.graphViewport} data-sdlc-graph-viewport="">
-					<OrditoIsland props={run} revision={run.currentVersion} view={workflowGraphView} />
-				</div>
-			</section>
+				</section>
+				<aside className={styles.nodeDetails} aria-label="Selected node details" data-sdlc-node-details="">
+					{selectedNode === undefined ? (
+						<div className={styles.detailsEmpty}>
+							Select a node to inspect its status, attempts, blockers, dependencies, and approvals.
+						</div>
+					) : (
+						<>
+							<div className={styles.detailsHeader}>
+								<div>
+									<div className={styles.kicker}>Selected node</div>
+									<h2 className={styles.detailsTitle}>{selectedNode.title}</h2>
+								</div>
+								<Badge
+									label={nodeStatus(run, selectedNode.id)}
+									tone={nodeTone(nodeStatus(run, selectedNode.id))}
+								/>
+							</div>
+							<dl className={styles.detailsList}>
+								<div>
+									<dt>Type</dt>
+									<dd>
+										{selectedNode.kind}
+										{selectedNode.gate === "human" ? " · human gate" : ""}
+									</dd>
+								</div>
+								<div>
+									<dt>Status</dt>
+									<dd>{nodeStatusLine(run, selectedNode.id)}</dd>
+								</div>
+								<div>
+									<dt>Attempt / blocker</dt>
+									<dd>{nodeDetail(run, selectedNode.id)}</dd>
+								</div>
+								<div>
+									<dt>Depends on</dt>
+									<dd>{selectedNode.dependsOn.length === 0 ? "None" : selectedNode.dependsOn.join(", ")}</dd>
+								</div>
+								<div>
+									<dt>Pending approvals</dt>
+									<dd>{pendingForSelected}</dd>
+								</div>
+							</dl>
+						</>
+					)}
+				</aside>
+			</div>
 			{pending.length === 0 ? (
 				<div className={styles.approvalEmpty}>
 					<Text>No pending approvals.</Text>
@@ -84,6 +159,14 @@ function runTone(status: string): string {
 	if (status === "completed") return "success";
 	if (status === "failed") return "danger";
 	if (status === "active") return "active";
+	return "neutral";
+}
+
+function nodeTone(status: string): string {
+	if (status === "succeeded") return "success";
+	if (status === "failed") return "danger";
+	if (status === "blocked") return "warning";
+	if (status === "running" || status === "ready") return "active";
 	return "neutral";
 }
 

@@ -1,68 +1,39 @@
-import { type GraphEdge, type GraphNode, graphChart } from "@orditojs/charts";
-import { computed, type Signal, type TemplateResult } from "@orditojs/core";
-import type { Node, RunValue } from "./contract.ts";
-import { edgeActive, layoutRun, nodeActive, nodeDetail, nodeStatus, shortText } from "./workflow-graph-model.ts";
+import { computed, type Signal } from "@orditojs/core";
+import { type GraphSvgTemplate, graphSvg } from "@orditojs/graph";
+import type { RunValue } from "./contract.ts";
+import { layoutRun, workflowGraphSnapshot } from "./workflow-graph-model.ts";
 
-function currentNode(run: RunValue, nodeId: string): Node | undefined {
-	return run.versions
-		.find((version) => version.version === run.currentVersion)
-		?.nodes.find((node) => node.id === nodeId);
-}
+const MAX_VIEW_WIDTH = 1280;
+const MAX_VIEW_HEIGHT = 560;
 
-function statusLine(run: RunValue, nodeId: string): string {
-	const status = nodeStatus(run, nodeId);
-	const attempt = run.states.find((state) => state.nodeId === nodeId)?.attempt;
-	return attempt === undefined ? status : `${status} · attempt ${attempt}`;
-}
+/**
+ * The interactive Ordito view. The graph model is reconciled by stable ids on
+ * ordinary run updates; only a graph-version change remounts the SVG so its
+ * viewport can be recalculated for the new layout.
+ */
+export function workflowGraphView(props: Signal<RunValue>): GraphSvgTemplate {
+	const layout = layoutRun(props.peek());
+	const fits = layout.width <= MAX_VIEW_WIDTH && layout.height <= MAX_VIEW_HEIGHT;
+	const viewWidth = fits ? layout.width : Math.min(layout.width, MAX_VIEW_WIDTH);
+	const viewHeight = fits ? layout.height : Math.min(layout.height, MAX_VIEW_HEIGHT);
+	const width = fits ? Math.max(layout.width, MAX_VIEW_WIDTH) : viewWidth;
+	const height = fits ? Math.max(layout.height, MAX_VIEW_HEIGHT) : viewHeight;
 
-/** The read-only Ordito view. The React host remounts this view on graph-version changes. */
-export function workflowGraphView(props: Signal<RunValue>): TemplateResult {
-	const snapshot = props.peek();
-	const layout = layoutRun(snapshot);
-	const byId = new Map(layout.nodes.map((item) => [item.node.id, item]));
-	const nodes: GraphNode[] = layout.nodes.map(({ node, x, y, width, height }) => ({
-		id: node.id,
-		x,
-		y,
-		width,
-		height,
-		kicker: `${node.kind}${node.gate === "human" ? " · human" : ""}`,
-		label: computed(() => shortText(currentNode(props(), node.id)?.title ?? node.title, 20)),
-		lines: [
-			computed(() => shortText(statusLine(props(), node.id), 28)),
-			computed(() => shortText(nodeDetail(props(), node.id), 30)),
-		],
-		radius: 10,
-		valueOffsetY: 68,
-		lineHeight: 14,
-		active: computed(() => nodeActive(props(), node.id)),
-		class: "sdlc-workflow-node",
-	}));
-	const edges: GraphEdge[] = layout.edges.map((edge) => {
-		const from = byId.get(edge.from);
-		const to = byId.get(edge.to);
-		const startX = from === undefined ? 0 : from.x + from.width;
-		const startY = from === undefined ? 0 : from.y + from.height / 2;
-		const endX = to === undefined ? 0 : to.x;
-		const endY = to === undefined ? 0 : to.y + to.height / 2;
-		const middleX = (startX + endX) / 2;
-		return {
-			from: edge.from,
-			to: edge.to,
-			path: `M${startX} ${startY} C${middleX} ${startY}, ${middleX} ${endY}, ${endX} ${endY}`,
-			active: computed(() => edgeActive(props(), edge.from)),
-			class: "sdlc-workflow-edge",
-		};
-	});
-
-	return graphChart({
-		viewBox: layout.viewBox,
-		title: `Workflow ${snapshot.name} · graph ${snapshot.currentVersion}`,
-		description: "Read-only SDLC workflow graph. Node status and dependencies come from the durable run.",
-		ariaLabel: `SDLC workflow ${snapshot.name}, graph ${snapshot.currentVersion}`,
-		nodes,
-		edges,
-		class: "sdlc-workflow-graph",
-		style: "height:100%;min-height:360px;",
-	});
+	return graphSvg(
+		computed(() => workflowGraphSnapshot(props())),
+		{
+			mode: "interactive",
+			title: computed(() => `Workflow ${props().name} · graph ${props().currentVersion}`),
+			description:
+				"Interactive SDLC workflow graph. Select a node to inspect durable status, attempts, blockers, and dependencies. Pan and zoom without changing the workflow.",
+			instructions:
+				"Tab to a node, Enter or Space to select, arrow keys to move, Shift+arrow keys to pan, + or - to zoom, and 0 to reset.",
+			viewBox: `0 0 ${viewWidth} ${viewHeight}`,
+			width,
+			height,
+			responsive: false,
+			windowing: { overscan: 100 },
+			class: "sdlc-workflow-graph",
+		},
+	);
 }

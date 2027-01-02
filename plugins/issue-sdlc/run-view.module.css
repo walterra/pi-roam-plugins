@@ -148,10 +148,70 @@
 	width: 8px;
 }
 
+.graphLayout {
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+}
+
+.nodeDetails {
+	background: var(--sdlc-panel);
+	border: 1px solid var(--sdlc-border);
+	border-radius: 16px;
+	min-width: 0;
+	padding: 16px 20px;
+}
+
+.detailsEmpty {
+	color: var(--sdlc-muted);
+	font-size: 0.875rem;
+	line-height: 1.5;
+}
+
+.detailsHeader {
+	align-items: flex-start;
+	display: flex;
+	gap: 12px;
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+
+.detailsTitle {
+	font-size: 1rem;
+	font-weight: 650;
+	margin: 4px 0 0;
+	overflow-wrap: anywhere;
+}
+
+.detailsList {
+	display: grid;
+	gap: 12px;
+	margin: 16px 0 0;
+}
+
+.detailsList > div {
+	display: grid;
+	gap: 3px;
+}
+
+.detailsList dt {
+	color: var(--sdlc-muted);
+	font-size: 0.72rem;
+	font-weight: 650;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.detailsList dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
 .graphViewport {
 	border-top: 1px solid var(--sdlc-border);
 	height: clamp(360px, 52vh, 620px);
 	overflow: auto;
+	overscroll-behavior: contain;
 	width: 100%;
 }
 
@@ -186,6 +246,18 @@
 	color: var(--sdlc-muted);
 	font-size: 0.875rem;
 	padding: 12px 16px;
+}
+
+@media (min-width: 1100px) {
+	.graphLayout {
+		grid-template-columns: minmax(0, 1fr) 280px;
+		align-items: start;
+	}
+
+	.nodeDetails {
+		max-height: clamp(360px, 52vh, 620px);
+		overflow: auto;
+	}
 }
 
 @media (max-width: 640px) {

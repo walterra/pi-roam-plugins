@@ -10,11 +10,11 @@ The run kind's code-mode namespace is `walterra__sdlc__run`. Use `make` to creat
 
 High-impact graph changes require a person-approved `graph` approval. The requesting agent records an opaque receipt for its raised request, but only a person can link or resolve the approval or cancel a whole run. A classifier or issue author association is never an authorization boundary.
 
-## Workflow graph MVP
+## Workflow graph
 
-The run page includes a read-only Ordito `graphChart` visualization of the current graph version. A deterministic layered layout places independent branches and dependencies; node labels, status, attempts, blockers, and human gates come from the durable run snapshot. Ordinary run updates reuse the mounted view, while a graph-version change remounts it with a fresh layout.
+The run page includes a view-only interactive Ordito `@orditojs/graph@0.1.1` SVG visualization of the current graph version. A deterministic layered layout places independent branches and dependencies; retained node and edge ids reconcile reactive snapshots from the durable run. Selecting a node opens its status, attempt, blocker, dependency, and pending-approval details. Pointer pan/wheel zoom, keyboard navigation and viewport shortcuts, accessible SVG labels, and visible-node windowing for large graphs are provided by Ordito.
 
-The MVP intentionally does not provide pan/zoom, node selection/editing, automatic layout, large-graph windowing, or SSR. It uses `@orditojs/charts@0.2.0` and one shared `@orditojs/core@0.11.4` instance. Workflow mutations and high-impact graph approvals remain in the existing Pi Roam server methods.
+Ordinary run updates reuse the mounted graph and preserve node DOM identity and keyboard focus; a graph-version change remounts it with a fresh viewport. The plugin uses one shared `@orditojs/core@0.11.5` instance and no longer needs `@orditojs/charts`. Automatic layout and workflow editing are intentionally not provided: workflow mutations and high-impact graph approvals remain in the existing Pi Roam server methods.
 
 ## Workflows overview
 

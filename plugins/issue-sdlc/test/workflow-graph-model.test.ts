@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { Node } from "../contract.ts";
 import { createRun } from "../engine.ts";
-import { edgeActive, layoutRun, nodeActive, nodeDetail, nodeStatus, shortText } from "../workflow-graph-model.ts";
+import {
+	edgeActive,
+	layoutRun,
+	nodeActive,
+	nodeDetail,
+	nodeStatus,
+	nodeStatusLine,
+	shortText,
+	workflowGraphSnapshot,
+} from "../workflow-graph-model.ts";
 
 const nodes: Node[] = [
 	{ id: "implement", kind: "implement", title: "Implement", dependsOn: [] },
@@ -45,6 +54,43 @@ it("maps durable node status, attempts, blockers, and edge activity", () => {
 	assert.equal(nodeDetail(run, "pr"), "not started · Needs review");
 	assert.equal(edgeActive(run, "implement"), true);
 	assert.equal(edgeActive(run, "test"), false);
+});
+
+it("maps durable runs to retained Ordito graph snapshots", () => {
+	const run = createRun({ name: "graph", nodes }, 0);
+	const implement = run.states.find((state) => state.nodeId === "implement");
+	const test = run.states.find((state) => state.nodeId === "test");
+	assert.ok(implement !== undefined && test !== undefined);
+	implement.status = "succeeded";
+	test.status = "running";
+	test.attempt = 2;
+
+	const before = workflowGraphSnapshot(run);
+	const edges = before.edges ?? [];
+	assert.equal(before.nodes.find((node) => node.id === "implement")?.status, "succeeded");
+	assert.equal(before.nodes.find((node) => node.id === "test")?.status, "running");
+	assert.equal(nodeStatusLine(run, "test"), "running · attempt 2");
+	assert.deepEqual(
+		edges.map((edge) => [edge.from, edge.to, edge.status]),
+		[
+			["implement", "test", "succeeded"],
+			["test", "pr", "pending"],
+			["docs", "pr", "pending"],
+		],
+	);
+	assert.equal(new Set(edges.map((edge) => edge.id)).size, edges.length);
+
+	implement.status = "failed";
+	const after = workflowGraphSnapshot(run);
+	assert.deepEqual(
+		after.nodes.map((node) => node.id),
+		before.nodes.map((node) => node.id),
+	);
+	assert.deepEqual(
+		(after.edges ?? []).map((edge) => edge.id),
+		edges.map((edge) => edge.id),
+	);
+	assert.equal(after.nodes.find((node) => node.id === "implement")?.status, "failed");
 });
 
 it("rejects unknown dependencies and cycles instead of producing a broken layout", () => {
