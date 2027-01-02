@@ -75,10 +75,25 @@ function prFromApi(value: unknown, requested: GitHubPRRequest): GitHubPR {
 /** The real gh/git backend. It is only called by the server after operation authorization. */
 export class GhBackend implements GitHubBackend {
 	private async run(command: string, args: string[], cwd?: string): Promise<CommandResult> {
+		// The server does not inherit the login shell's OneCLI variables. Load that environment only in this
+		// server-side child, using positional arguments so no agent-provided text becomes shell code.
+		const oneCli = process.platform !== "win32";
+		const executable = oneCli ? "/bin/bash" : command;
+		const commandArgs = oneCli
+			? [
+					"--noprofile",
+					"--norc",
+					"-c",
+					'if [ -f "$BASH_ENV" ]; then . "$BASH_ENV"; elif [ -f /home/pi/.config/onecli/agent.env ]; then . /home/pi/.config/onecli/agent.env; fi; exec "$@"',
+					"bash",
+					command,
+					...args,
+				]
+			: args;
 		return new Promise<CommandResult>((resolve, reject) => {
 			execFile(
-				command,
-				args,
+				executable,
+				commandArgs,
 				{
 					cwd,
 					timeout: 120_000,
