@@ -18,7 +18,7 @@ The MVP intentionally does not provide pan/zoom, node selection/editing, automat
 
 ## Workflows overview
 
-The `walterra.sdlc.workflows` app lists the SDLC runs living in the current workspace, with live status, name search, and links to each run's existing graph and approval view. It uses Pi Roam's workspace thing list and per-run holds, so it does not duplicate run state or bypass workspace permissions. At home it lists runs in Pi; at a workspace path it lists that workspace's runs.
+The `walterra.sdlc.workflows` app lists SDLC runs in the accessible workspaces at and below the current place, with live status, name search, and links to each run's existing graph and approval view. It uses Pi Roam's role-place and thing-list holds plus per-run holds, so it does not duplicate run state or bypass workspace permissions. At home it aggregates every accessible workspace below Pi; at a workspace path it lists that place and its descendants. The Home page also has a **Workflows** tile registered through `HomeParts`, opening this overview.
 
 ## GitHub integration
 

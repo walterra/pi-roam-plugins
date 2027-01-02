@@ -1,11 +1,15 @@
-// Browser coverage for the app-wide SDLC workflows overview: workspace rows and live status, search and run links,
-// empty/loading/error states, and readers who cannot open a run. Run with `npm run test:page`.
+// Browser coverage for the app-wide SDLC workflows overview and its Home tile: workspace rows and live status,
+// search and run links, routed app destinations, empty/loading/error states, restricted readers, and tile registration.
+// Run with `npm run test:page`.
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context, withTicks } from "@earendil-works/pi-roam/v1";
 import { type ComponentPage, componentPage } from "@earendil-works/pi-roam/v1/testing/component";
-import { PageView, usePageView, type ViewRoute } from "@earendil-works/pi-roam/v1/web";
+import { homePath, PageView, usePageView, useRegistry, type ViewRoute } from "@earendil-works/pi-roam/v1/web";
+import { HomeParts, type HomeTile } from "@earendil-works/pi-roam/v1/web/home";
+import { waitFor } from "@testing-library/dom";
 import { RunKind, RunView } from "../contract.ts";
+import { WorkflowsTile } from "../home-tile.tsx";
 import { WorkflowsApp } from "../plugin.ts";
 import { WorkflowsAppView, WorkflowsOverviewContent } from "../workflows-app.tsx";
 
@@ -21,6 +25,12 @@ function renderApp(page: ComponentPage) {
 
 function CurrentPage() {
 	return <PageView current page={usePageView()} />;
+}
+
+function HomePartProbe() {
+	const parts = useRegistry(HomeParts);
+	const present = parts?.get("walterra.sdlc.workflows-tile") !== undefined;
+	return <div data-home-workflows-part={present ? "present" : "missing"} />;
 }
 
 async function makeRun(page: ComponentPage, name: string, complete = false) {
@@ -75,24 +85,23 @@ it("opens the registered app at the current workspace", async () => {
 	await page.screen.findByText("Routed workflow");
 });
 
+it("opens the Home tile destination with runs below Pi", async () => {
+	const page = await componentPage({ as: "participant", address: `/?app=${WorkflowsApp}` });
+	await makeRun(page, "Home workflow");
+	page.render(<CurrentPage />);
+	await page.loaded();
+	await page.screen.findByText("Home workflow");
+});
+
 it("shows an empty workspace state", async () => {
 	const page = await componentPage({ as: "participant" });
-	page.render(
-		<WorkflowsOverviewContent
-			listed={{ kind: "ready", rows: [] }}
-			onQuery={() => {}}
-			query=""
-			workspace={page.team}
-		/>,
-	);
+	page.render(<WorkflowsOverviewContent listed={{ kind: "ready", rows: [] }} onQuery={() => {}} query="" />);
 	await page.screen.findByText("No SDLC workflows in this workspace.");
 });
 
 it("shows a loading state", async () => {
 	const page = await componentPage({ as: "participant" });
-	page.render(
-		<WorkflowsOverviewContent listed={{ kind: "loading" }} onQuery={() => {}} query="" workspace={page.team} />,
-	);
+	page.render(<WorkflowsOverviewContent listed={{ kind: "loading" }} onQuery={() => {}} query="" />);
 	await page.screen.findByText("Loading workflows…");
 });
 
@@ -103,7 +112,6 @@ it("shows list failures instead of an empty workspace", async () => {
 			listed={{ kind: "failed", error: "The workflow list is down." }}
 			onQuery={() => {}}
 			query=""
-			workspace={page.team}
 		/>,
 	);
 	await page.screen.findByText("The workflow list is down.");
@@ -116,4 +124,29 @@ it("does not list runs a reader cannot open", async () => {
 	renderApp(page);
 	await page.loaded();
 	assert.equal(page.screen.queryByText("Private workflow"), null);
+});
+
+it("tells Home the Workflows tile and its app path", async () => {
+	const page = await componentPage({});
+	const told: (HomeTile | null)[] = [];
+	page.render(
+		<WorkflowsTile
+			onTile={(tile) => {
+				told.push(tile);
+			}}
+		/>,
+	);
+	await waitFor(() => assert.equal(told.at(-1)?.title, "Workflows"));
+	assert.equal(told.at(-1)?.path, homePath([], WorkflowsApp));
+});
+
+it("registers the Workflows tile part for Home", async () => {
+	const page = await componentPage({});
+	page.render(<HomePartProbe />);
+	await waitFor(() =>
+		assert.equal(
+			document.querySelector("[data-home-workflows-part]")?.getAttribute("data-home-workflows-part"),
+			"present",
+		),
+	);
 });
