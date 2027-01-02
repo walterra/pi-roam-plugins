@@ -210,8 +210,7 @@
 .graphViewport {
 	border-top: 1px solid var(--sdlc-border);
 	height: clamp(360px, 52vh, 620px);
-	overflow: auto;
-	overscroll-behavior: contain;
+	overflow: hidden;
 	width: 100%;
 }
 

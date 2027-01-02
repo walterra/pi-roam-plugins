@@ -19,7 +19,7 @@ export function workflowGraphView(props: Signal<RunValue>): GraphSvgTemplate {
 	const width = fits ? Math.max(layout.width, MAX_VIEW_WIDTH) : viewWidth;
 	const height = fits ? Math.max(layout.height, MAX_VIEW_HEIGHT) : viewHeight;
 
-	return graphSvg(
+	const template = graphSvg(
 		computed(() => workflowGraphSnapshot(props())),
 		{
 			mode: "interactive",
@@ -31,9 +31,16 @@ export function workflowGraphView(props: Signal<RunValue>): GraphSvgTemplate {
 			viewBox: `0 0 ${viewWidth} ${viewHeight}`,
 			width,
 			height,
-			responsive: false,
+			responsive: true,
 			windowing: { overscan: 100 },
 			class: "sdlc-workflow-graph",
 		},
 	);
+	// Ordito's responsive mode scales the width; the run panel owns a definite
+	// height too, so fill both dimensions instead of introducing a fixed canvas
+	// or a nested horizontal scrollbar. The viewBox and viewport still provide
+	// pan/zoom and visible-node windowing for large graphs.
+	template.svg.style.width = "100%";
+	template.svg.style.height = "100%";
+	return template;
 }

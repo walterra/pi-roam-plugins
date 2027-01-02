@@ -12,7 +12,7 @@ High-impact graph changes require a person-approved `graph` approval. The reques
 
 ## Workflow graph
 
-The run page includes a view-only interactive Ordito `@orditojs/graph@0.1.1` SVG visualization of the current graph version. A deterministic layered layout places independent branches and dependencies; retained node and edge ids reconcile reactive snapshots from the durable run. Selecting a node opens its status, attempt, blocker, dependency, and pending-approval details. Pointer pan/wheel zoom, keyboard navigation and viewport shortcuts, accessible SVG labels, and visible-node windowing for large graphs are provided by Ordito.
+The run page includes a view-only interactive Ordito `@orditojs/graph@0.1.1` SVG visualization of the current graph version. A deterministic layered layout places independent branches and dependencies; retained node and edge ids reconcile reactive snapshots from the durable run. Selecting a node opens its status, attempt, blocker, dependency, and pending-approval details. Pointer pan/wheel zoom, keyboard navigation and viewport shortcuts, accessible SVG labels, visible-node windowing for large graphs, and responsive sizing to the available panel width and height without fixed-canvas overflow are provided by Ordito and the host.
 
 Ordinary run updates reuse the mounted graph and preserve node DOM identity and keyboard focus; a graph-version change remounts it with a fresh viewport. The plugin uses one shared `@orditojs/core@0.11.5` instance and no longer needs `@orditojs/charts`. Automatic layout and workflow editing are intentionally not provided: workflow mutations and high-impact graph approvals remain in the existing Pi Roam server methods.
 

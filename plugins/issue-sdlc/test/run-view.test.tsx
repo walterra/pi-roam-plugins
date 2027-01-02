@@ -194,6 +194,67 @@ it("answers a real request and resolves its run approval from the form", async (
 	assert.equal((await requestRef.read!({}, context)).outcome?.kind, "resolved");
 });
 
+it("fits graphs to narrow and wide panels without fixed-canvas overflow", async () => {
+	const page = await componentPage({
+		as: "participant",
+		viewport: { width: 1280, height: 900, phone: false },
+	});
+	const run = await page.make(RunKind, {
+		name: "responsive",
+		input: {
+			name: "responsive",
+			nodes: [
+				{ id: "implement", kind: "implement", title: "Implement", dependsOn: [] },
+				{ id: "test", kind: "test", title: "Test", dependsOn: ["implement"] },
+			],
+		},
+	});
+	page.show(run, RunView);
+	await page.screen.findByText("Implement");
+	const measure = () => {
+		const viewport = document.querySelector("[data-sdlc-graph-viewport]");
+		const svg = viewport?.querySelector("svg");
+		assert.ok(viewport !== null && svg !== null && svg !== undefined);
+		const svgBounds = svg.getBoundingClientRect();
+		const viewportBounds = viewport.getBoundingClientRect();
+		return {
+			responsive: svg.getAttribute("data-graph-responsive"),
+			svgWidth: svgBounds.width,
+			svgHeight: svgBounds.height,
+			viewportWidth: viewportBounds.width,
+			viewportHeight: viewportBounds.height,
+			scrollWidth: viewport.scrollWidth,
+			clientWidth: viewport.clientWidth,
+			scrollHeight: viewport.scrollHeight,
+			clientHeight: viewport.clientHeight,
+		};
+	};
+	const assertFits = async () => {
+		await page.loaded();
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		const dimensions = measure();
+		assert.equal(dimensions.responsive, "true");
+		assert.ok(
+			Math.abs(dimensions.svgWidth - dimensions.viewportWidth) <= 2,
+			`SVG width ${dimensions.svgWidth} did not fit panel ${dimensions.viewportWidth}`,
+		);
+		assert.ok(
+			Math.abs(dimensions.svgHeight - dimensions.viewportHeight) <= 2,
+			`SVG height ${dimensions.svgHeight} did not fit panel ${dimensions.viewportHeight}`,
+		);
+		assert.ok(dimensions.scrollWidth <= dimensions.clientWidth + 1, "graph has horizontal overflow");
+		assert.ok(dimensions.scrollHeight <= dimensions.clientHeight + 1, "graph has vertical overflow");
+		return dimensions;
+	};
+	const wide = await assertFits();
+	await page.setViewport({ width: 390, height: 844, phone: true });
+	const narrow = await assertFits();
+	assert.ok(narrow.svgWidth < wide.svgWidth, "graph did not shrink with its panel");
+	await page.setViewport({ width: 1280, height: 900, phone: false });
+	const wideAgain = await assertFits();
+	assert.ok(wideAgain.svgWidth > narrow.svgWidth, "graph did not grow with its panel");
+});
+
 it("windows large graphs and retains node DOM identity", async () => {
 	const page = await componentPage({ as: "participant" });
 	const nodes: Node[] = Array.from({ length: 80 }, (_, index) => ({
@@ -246,6 +307,7 @@ it("renders and updates an interactive workflow graph", async () => {
 	assert.equal(svg.getAttribute("data-graph-mode"), "interactive");
 	assert.equal(svg.getAttribute("data-graph-windowing"), "true");
 	assert.equal(svg.getAttribute("data-graph-pan-zoom"), "true");
+	assert.equal(svg.getAttribute("data-graph-responsive"), "true");
 	const bounds = svg.getBoundingClientRect();
 	assert.ok(bounds.width >= 500, `graph width was ${bounds.width}`);
 	assert.ok(bounds.height >= 300, `graph height was ${bounds.height}`);
