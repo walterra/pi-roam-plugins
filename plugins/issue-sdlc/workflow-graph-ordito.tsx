@@ -1,7 +1,7 @@
 import { computed, type Signal } from "@orditojs/core";
 import { type GraphSvgTemplate, graphSvg } from "@orditojs/graph";
 import type { RunValue } from "./contract.ts";
-import { layoutRun, workflowGraphSnapshot } from "./workflow-graph-model.ts";
+import { type GraphOrientation, layoutRun, workflowGraphSnapshot } from "./workflow-graph-model.ts";
 
 const MAX_VIEW_WIDTH = 1280;
 const MAX_VIEW_HEIGHT = 560;
@@ -11,16 +11,20 @@ const MAX_VIEW_HEIGHT = 560;
  * ordinary run updates; only a graph-version change remounts the SVG so its
  * viewport can be recalculated for the new layout.
  */
-export function workflowGraphView(props: Signal<RunValue>): GraphSvgTemplate {
-	const layout = layoutRun(props.peek());
+export function workflowGraphView(
+	props: Signal<RunValue>,
+	orientation: GraphOrientation = "horizontal",
+): GraphSvgTemplate {
+	const layout = layoutRun(props.peek(), orientation);
 	const fits = layout.width <= MAX_VIEW_WIDTH && layout.height <= MAX_VIEW_HEIGHT;
 	const viewWidth = fits ? layout.width : Math.min(layout.width, MAX_VIEW_WIDTH);
 	const viewHeight = fits ? layout.height : Math.min(layout.height, MAX_VIEW_HEIGHT);
-	const width = fits ? Math.max(layout.width, MAX_VIEW_WIDTH) : viewWidth;
-	const height = fits ? Math.max(layout.height, MAX_VIEW_HEIGHT) : viewHeight;
+	const width = orientation === "vertical" ? viewWidth : fits ? Math.max(layout.width, MAX_VIEW_WIDTH) : viewWidth;
+	const height =
+		orientation === "vertical" ? viewHeight : fits ? Math.max(layout.height, MAX_VIEW_HEIGHT) : viewHeight;
 
 	const template = graphSvg(
-		computed(() => workflowGraphSnapshot(props())),
+		computed(() => workflowGraphSnapshot(props(), orientation)),
 		{
 			mode: "interactive",
 			title: computed(() => `Workflow ${props().name} · graph ${props().currentVersion}`),

@@ -3,7 +3,13 @@
 
 import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import type { RequestId } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, type ThingViewProps, useAction, useRequest } from "@earendil-works/pi-roam/v1/web";
+import {
+	ErrorLine,
+	type ThingViewProps,
+	useAction,
+	useNarrowViewport,
+	useRequest,
+} from "@earendil-works/pi-roam/v1/web";
 import type { GraphSvgTemplate } from "@orditojs/graph";
 import { useCallback, useRef, useState } from "react";
 import type { Approval, RunKind } from "./contract.ts";
@@ -20,6 +26,8 @@ type Action = ReturnType<typeof useAction>;
 export function RunScreen({ held }: Props) {
 	const run = held.data.run;
 	const action = useAction(held);
+	const narrow = useNarrowViewport();
+	const orientation = narrow ? "vertical" : "horizontal";
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const selectedIdRef = useRef<string | null>(null);
 	const handleGraphMount = useCallback((view: GraphSvgTemplate) => {
@@ -75,11 +83,15 @@ export function RunScreen({ held }: Props) {
 							<span className={styles.legendItem}>Select for attempt · blocker</span>
 						</div>
 					</div>
-					<div className={styles.graphViewport} data-sdlc-graph-viewport="">
+					<div
+						className={styles.graphViewport}
+						data-sdlc-graph-viewport=""
+						data-sdlc-graph-orientation={orientation}
+					>
 						<OrditoIsland
 							props={run}
-							revision={run.currentVersion}
-							view={workflowGraphView}
+							revision={`${run.currentVersion}:${orientation}`}
+							view={(props) => workflowGraphView(props, orientation)}
 							onMount={handleGraphMount}
 						/>
 					</div>

@@ -37,6 +37,33 @@ it("lays out independent branches and dependencies deterministically", () => {
 	assert.equal(layout.viewBox, "0 0 912 440");
 });
 
+it("uses a vertical single-column layout for phone orientation", () => {
+	const run = createRun({ name: "graph", nodes }, 0);
+	const layout = layoutRun(run, "vertical");
+	assert.equal(layout.width, 400);
+	assert.equal(layout.height, 560);
+	assert.ok(layout.nodes.every((item) => item.x === 80));
+	const ordered = [...layout.nodes].sort((a, b) => a.y - b.y);
+	assert.deepEqual(
+		ordered.map((item) => item.node.id),
+		["implement", "docs", "test", "pr"],
+	);
+	const byId = new Map(layout.nodes.map((item) => [item.node.id, item]));
+	for (const edge of layout.edges) {
+		assert.ok(byId.get(edge.from)!.y < byId.get(edge.to)!.y, `${edge.from} must be above ${edge.to}`);
+	}
+	const snapshot = workflowGraphSnapshot(run, "vertical");
+	assert.deepEqual(
+		snapshot.nodes.map((node) => [node.id, node.x, node.y]),
+		[
+			["implement", 80, 40],
+			["docs", 80, 168],
+			["test", 80, 296],
+			["pr", 80, 424],
+		],
+	);
+});
+
 it("maps durable node status, attempts, blockers, and edge activity", () => {
 	const run = createRun({ name: "graph", nodes }, 0);
 	const implement = run.states.find((state) => state.nodeId === "implement");

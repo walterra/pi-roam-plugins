@@ -1,6 +1,8 @@
 import type { GraphSnapshotInput } from "@orditojs/graph";
 import type { Node, NodeState, NodeStatus, RunValue } from "./contract.ts";
 
+export type GraphOrientation = "horizontal" | "vertical";
+
 export interface PositionedNode {
 	readonly node: Node;
 	readonly state: NodeState | undefined;
@@ -31,9 +33,11 @@ const Y_GAP = 32;
 const PADDING = 24;
 const MIN_WIDTH = 800;
 const MIN_HEIGHT = 440;
+const VERTICAL_MIN_WIDTH = 400;
+const VERTICAL_MIN_HEIGHT = 560;
 
 /** A deterministic layered layout for the current immutable graph version. */
-export function layoutRun(run: RunValue): RunGraphLayout {
+export function layoutRun(run: RunValue, orientation: GraphOrientation = "horizontal"): RunGraphLayout {
 	const nodes = run.versions.find((version) => version.version === run.currentVersion)?.nodes ?? [];
 	const byId = new Map(nodes.map((node) => [node.id, node]));
 	const levels = new Map<string, number>();
@@ -56,27 +60,46 @@ export function layoutRun(run: RunValue): RunGraphLayout {
 	}
 
 	const rows = new Map<number, number>();
+	const rowById = new Map<string, number>();
+	const order = new Map(nodes.map((node, index) => [node.id, index]));
 	const positioned = nodes.map((node) => {
 		const level = levelOf(node.id);
 		const row = rows.get(level) ?? 0;
 		rows.set(level, row + 1);
-		return {
-			node,
-			state: run.states.find((state) => state.nodeId === node.id),
-			level,
-			x: PADDING + level * (NODE_WIDTH + X_GAP),
-			y: PADDING + row * (NODE_HEIGHT + Y_GAP),
-			width: NODE_WIDTH,
-			height: NODE_HEIGHT,
-		};
+		rowById.set(node.id, row);
+		return { node, state: run.states.find((state) => state.nodeId === node.id), level };
 	});
+	const verticalOrder = new Map(
+		[...positioned]
+			.sort((a, b) => a.level - b.level || (order.get(a.node.id) ?? 0) - (order.get(b.node.id) ?? 0))
+			.map((item, index) => [item.node.id, index] as const),
+	);
 	const maxLevel = positioned.reduce((maximum, item) => Math.max(maximum, item.level), 0);
 	const maxRows = Math.max(0, ...rows.values());
-	const width = Math.max(MIN_WIDTH, PADDING * 2 + (maxLevel + 1) * NODE_WIDTH + maxLevel * X_GAP);
-	const height = Math.max(MIN_HEIGHT, PADDING * 2 + maxRows * NODE_HEIGHT + Math.max(0, maxRows - 1) * Y_GAP);
+	const contentHeight =
+		positioned.length === 0 ? 0 : positioned.length * NODE_HEIGHT + (positioned.length - 1) * Y_GAP;
+	const width =
+		orientation === "vertical"
+			? VERTICAL_MIN_WIDTH
+			: Math.max(MIN_WIDTH, PADDING * 2 + (maxLevel + 1) * NODE_WIDTH + maxLevel * X_GAP);
+	const height =
+		orientation === "vertical"
+			? Math.max(VERTICAL_MIN_HEIGHT, PADDING * 2 + contentHeight)
+			: Math.max(MIN_HEIGHT, PADDING * 2 + maxRows * NODE_HEIGHT + Math.max(0, maxRows - 1) * Y_GAP);
+	const verticalOffset = orientation === "vertical" ? (height - contentHeight) / 2 : PADDING;
+	const laidOut = positioned.map((item) => ({
+		...item,
+		x: orientation === "vertical" ? (width - NODE_WIDTH) / 2 : PADDING + item.level * (NODE_WIDTH + X_GAP),
+		y:
+			orientation === "vertical"
+				? verticalOffset + (verticalOrder.get(item.node.id) ?? 0) * (NODE_HEIGHT + Y_GAP)
+				: PADDING + (rowById.get(item.node.id) ?? 0) * (NODE_HEIGHT + Y_GAP),
+		width: NODE_WIDTH,
+		height: NODE_HEIGHT,
+	}));
 
 	return {
-		nodes: positioned,
+		nodes: laidOut,
 		edges: nodes.flatMap((node) => node.dependsOn.map((from) => ({ from, to: node.id }))),
 		viewBox: `0 0 ${width} ${height}`,
 		width,
@@ -120,8 +143,8 @@ export function shortText(value: string, maximum = 42): string {
  * Map the durable run to Ordito's retained graph model. Node ids and edge ids
  * stay stable across status updates; the React host owns the details panel.
  */
-export function workflowGraphSnapshot(run: RunValue): GraphSnapshotInput {
-	const layout = layoutRun(run);
+export function workflowGraphSnapshot(run: RunValue, orientation: GraphOrientation = "horizontal"): GraphSnapshotInput {
+	const layout = layoutRun(run, orientation);
 	const edgeOccurrences = new Map<string, number>();
 	return {
 		nodes: layout.nodes.map(({ node, x, y, width, height }) => ({

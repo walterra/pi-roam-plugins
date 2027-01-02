@@ -246,12 +246,27 @@ it("fits graphs to narrow and wide panels without fixed-canvas overflow", async 
 		assert.ok(dimensions.scrollHeight <= dimensions.clientHeight + 1, "graph has vertical overflow");
 		return dimensions;
 	};
+	const orientation = () =>
+		document.querySelector("[data-sdlc-graph-orientation]")?.getAttribute("data-sdlc-graph-orientation");
+	const nodePositions = () =>
+		Array.from(document.querySelectorAll("[data-node-id]")).map((node) => ({
+			x: Number(node.querySelector("rect")?.getAttribute("x")),
+			y: Number(node.querySelector("rect")?.getAttribute("y")),
+		}));
+	assert.equal(orientation(), "horizontal");
+	assert.ok(new Set(nodePositions().map((position) => position.x)).size > 1);
 	const wide = await assertFits();
 	await page.setViewport({ width: 390, height: 844, phone: true });
 	const narrow = await assertFits();
+	assert.equal(orientation(), "vertical");
+	const verticalPositions = nodePositions().sort((a, b) => a.y - b.y);
+	assert.equal(new Set(verticalPositions.map((position) => position.x)).size, 1);
+	assert.ok(verticalPositions[0]!.y < verticalPositions[1]!.y, "phone dependencies must flow downward");
 	assert.ok(narrow.svgWidth < wide.svgWidth, "graph did not shrink with its panel");
 	await page.setViewport({ width: 1280, height: 900, phone: false });
 	const wideAgain = await assertFits();
+	assert.equal(orientation(), "horizontal");
+	assert.ok(new Set(nodePositions().map((position) => position.x)).size > 1);
 	assert.ok(wideAgain.svgWidth > narrow.svgWidth, "graph did not grow with its panel");
 });
 
