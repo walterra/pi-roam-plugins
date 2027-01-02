@@ -44,6 +44,27 @@ it("adds an item as the person's, ticks it and reopens it, and drops another wit
 	assert.equal(reopen.textContent?.trim(), "");
 });
 
+it("keeps the ordito host mounted across Pi Roam updates and applies semantic variables", async () => {
+	const page = await componentPage({ as: "participant" });
+	const tracker = await page.make(TrackerKind, { name: "theme" });
+	const held = withTicks(
+		await page.host.get(TrackerKind.contract, { workspace: page.team, thing: tracker }, context),
+		"write",
+	);
+	assert.ok(held !== undefined);
+	page.show(tracker, TrackerView);
+	const input = (await page.screen.findByPlaceholderText("Add an item")) as HTMLInputElement;
+	const host = document.querySelector<HTMLElement>("[data-tracker-board]")?.parentElement;
+	assert.ok(host);
+	assert.equal(host.classList.contains("todos-ordito-view"), true);
+	assert.equal(host.style.getPropertyValue("--oc-color-bg"), "var(--semantic-color-background-canvas)");
+	await page.user.type(input, "draft");
+	await held.add({ text: "server item" }, context);
+	await waitFor(() => assert.ok(row(1)));
+	assert.equal(document.querySelector("[data-tracker-add]"), input);
+	assert.equal(input.value, "draft");
+});
+
 it("aligns action icons in fixed columns across open, child, done, and dropped rows", async () => {
 	const page = await componentPage({ as: "participant" });
 	const tracker = await page.make(TrackerKind, { name: "release" });
