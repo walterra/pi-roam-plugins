@@ -9,16 +9,16 @@
 // - `[data-transcript-thought]`: the thought being written, under a run's line (every detail level). Its text is
 //   hidden and a live figure appended: the estimate growing, and once the thought has grown for a few seconds, the
 //   rate of that growth ("≈ N tokens · ~R tok/s"). The rate counts only the tokens added since the thought was first
-//   observed: a line remounted (or decorated after the person returned to the conversation) already holds text that
-//   was written earlier, and dividing all of it by the seconds since that first observation would report the whole
-//   thought as written in a moment.
+//   observed and only time in which the thought is actually being revealed: a line remounted (or decorated after the
+//   person returned to the conversation) already holds text that was written earlier, and a tool call can leave that
+//   line mounted while the model is not thinking at all.
 //
 // Every decorated element carries its flag (`data-wts-done`, `data-wts-live`), so a row the transcript remounts (a
 // detail change) is decorated anew, and the observer's rescan skips what it already did. Only our own elements and
 // attributes are added; nothing React manages is removed or reordered, and the hidden text stays in the document, so
 // reads of entries and read marks are untouched.
 
-import { estimateTokens, rateOf } from "./stats.ts";
+import { estimateTokens, RateMeter } from "./stats.ts";
 
 const CSS = `
 .wts-chip, .wts-live {
@@ -55,12 +55,19 @@ export type Strings = {
 };
 
 /**
- * A thought being written's live state: when its first observation was and the token baseline taken then (the rate
- * measures what grows above it), the most text seen, its pieces. `base` stays -1 until the text is first read.
+ * Whether the transcript is revealing this thought's text. The marker ends when the thought is complete, including
+ * while a tool call runs. Browsers without the Custom Highlight API have no marker; there the meter uses text growth
+ * and a short inactivity timeout instead.
  */
+function revealingOf(el: HTMLElement): boolean | undefined {
+	const css = (globalThis as { CSS?: { highlights?: unknown } }).CSS;
+	if (css?.highlights === undefined) return undefined;
+	return el.matches("[data-revealing]") || el.querySelector("[data-revealing]") !== null;
+}
+
+/** A thought being written's live state: its rate meter, the most text seen, and its pieces. */
 type LiveState = {
-	seen: number;
-	base: number;
+	rate: RateMeter;
 	chars: number;
 	readonly label: HTMLElement;
 	container: HTMLElement | undefined;
@@ -183,7 +190,7 @@ export class ThoughtStatsDecorator {
 		});
 		figure.append(label, toggle);
 		el.append(figure);
-		this.#live.set(el, { seen: Date.now(), base: -1, chars: 0, label, container });
+		this.#live.set(el, { rate: new RateMeter(), chars: 0, label, container });
 	}
 
 	/** A Show/Hide button whose press hides or shows, saying what the next press does. */
@@ -213,24 +220,21 @@ export class ThoughtStatsDecorator {
 			if (container === undefined || container === null) continue;
 			state.container = container;
 			const text = container.textContent ?? "";
-			if (state.base < 0) {
-				// first reading: whatever is already written happened before now, so it is only the baseline
-				state.seen = now;
-				state.base = estimateTokens(text);
-			}
-			if (text.length < state.chars) {
-				// a new thought: its count and its baseline start over
-				state.seen = now;
-				state.base = estimateTokens(text);
-			}
-			state.chars = Math.max(state.chars, text.length);
 			const tokens = estimateTokens(text);
-			const grown = tokens - state.base;
-			const rate = rateOf(grown, now - state.seen);
+			let grew = false;
+			if (text.length < state.chars) {
+				// a new thought: its count and its rate start over
+				state.chars = text.length;
+				state.rate.reset(tokens, now);
+			} else {
+				grew = text.length > state.chars;
+				state.chars = Math.max(state.chars, text.length);
+			}
+			const rate = state.rate.sample(tokens, grew, revealingOf(el), now);
 			state.label.textContent =
 				tokens === 0
 					? strings.thinking
-					: rate === undefined || grown < 24
+					: rate === undefined
 						? strings.tokens(tokens)
 						: `${strings.tokens(tokens)} · ${strings.rate(rate)}`;
 		}
