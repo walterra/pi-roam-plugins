@@ -4,6 +4,12 @@
 
 - Add the Pi trademark notice to the README and package NOTICE, and use the Pi word mark consistently in the documentation.
 
+## [0.1.3]
+
+### Fixed
+
+- The live rate no longer keeps falling while a tool call runs and the model is not thinking. It now uses the transcript's reveal state to count only active thinking time, hides the rate while idle, and excludes the tool-call gap when thinking resumes. A growth-and-timeout fallback covers browsers without the reveal marker.
+
 ## [0.1.2]
 
 ### Fixed
