@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "walterra.sdlc",
+	"version": "0.1.0",
+	"title": "Adaptive issue SDLC workflows",
+	"description": "Durable, versioned workflow runs for issue triage, implementation, tests, review and human approval: iterative graphs, artifacts, blockers and replay.",
+	"icon": "task_alt",
+	"default": "off",
+	"requires": ["pi.harness"]
+}

@@ -1,0 +1,45 @@
+{
+	"name": "@walterra/pi-roam-plugin-sdlc-todos",
+	"version": "0.1.0",
+	"description": "Optional todo-tracker projection for adaptive SDLC runs: actionable nodes, attempt evidence and approval decisions, with the workflow run remaining authoritative.",
+	"type": "module",
+	"license": "Apache-2.0",
+	"exports": {
+		"./contract": "./contract.ts",
+		"./model": "./model.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"dependencies": {
+		"@walterra/pi-roam-plugin-sdlc": "0.1.0",
+		"@walterra/pi-roam-plugin-todos": "0.1.0"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	},
+	"roam": {
+		"owner": "walterra",
+		"contributors": [],
+		"tags": [
+			"todo",
+			"sdlc",
+			"workflow",
+			"projection"
+		]
+	},
+	"scripts": {
+		"format": "biome check --write .",
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
+	},
+	"keywords": [
+		"pi-roam-plugin",
+		"todo",
+		"sdlc",
+		"projection"
+	]
+}
