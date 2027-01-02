@@ -74,7 +74,12 @@ function prFromApi(value: unknown, requested: GitHubPRRequest): GitHubPR {
 
 /** The real gh/git backend. It is only called by the server after operation authorization. */
 export class GhBackend implements GitHubBackend {
-	private async run(command: string, args: string[], cwd?: string): Promise<CommandResult> {
+	private async run(
+		command: string,
+		args: string[],
+		cwd?: string,
+		env: NodeJS.ProcessEnv = {},
+	): Promise<CommandResult> {
 		// The server does not inherit the login shell's OneCLI variables. Load that environment only in this
 		// server-side child, using positional arguments so no agent-provided text becomes shell code.
 		const oneCli = process.platform !== "win32";
@@ -98,7 +103,7 @@ export class GhBackend implements GitHubBackend {
 					cwd,
 					timeout: 120_000,
 					maxBuffer: 10 * 1024 * 1024,
-					env: { ...process.env, GH_PROMPT_DISABLED: "1", GIT_TERMINAL_PROMPT: "0" },
+					env: { ...process.env, ...env, GH_PROMPT_DISABLED: "1", GIT_TERMINAL_PROMPT: "0" },
 				},
 				(error, stdout, stderr) => {
 					if (error !== null) return reject(new Error(safeGitHubError(error)));
@@ -169,6 +174,21 @@ export class GhBackend implements GitHubBackend {
 		return prFromApi(exact, input);
 	}
 
+	private async approvedTree(clone: string, base: string, patch: string, index: string): Promise<string> {
+		const env = { GIT_INDEX_FILE: index };
+		await this.run("git", ["-C", clone, "read-tree", base], undefined, env);
+		await this.run("git", ["-C", clone, "apply", "--cached", patch], undefined, env);
+		return (await this.run("git", ["-C", clone, "write-tree"], undefined, env)).stdout.trim();
+	}
+
+	private async remoteHeadTree(clone: string, head: string): Promise<string | undefined> {
+		const { stdout } = await this.run("git", ["-C", clone, "ls-remote", "--heads", "origin", `refs/heads/${head}`]);
+		if (stdout.trim() === "") return undefined;
+		await this.run("git", ["-C", clone, "fetch", "origin", `refs/heads/${head}`]);
+		const commit = (await this.run("git", ["-C", clone, "rev-parse", "FETCH_HEAD"])).stdout.trim();
+		return (await this.run("git", ["-C", clone, "rev-parse", `${commit}^{tree}`])).stdout.trim();
+	}
+
 	async createPR(input: GitHubPRRequest & { patch: string }): Promise<GitHubPR> {
 		assertGitHubPRRequest(input);
 		if (process.env.SDLC_GITHUB_ALLOW_REAL === "0")
@@ -183,22 +203,33 @@ export class GhBackend implements GitHubBackend {
 			await writeFile(patch, input.patch, "utf8");
 			await this.run("gh", ["repo", "clone", input.repository, clone]);
 			await this.run("git", ["-C", clone, "fetch", "origin", input.base]);
-			await this.run("git", ["-C", clone, "checkout", "-b", input.head, "FETCH_HEAD"]);
-			await this.run("git", ["-C", clone, "apply", patch]);
-			await this.run("git", ["-C", clone, "add", "-A"]);
-			await this.run("git", [
-				"-C",
-				clone,
-				"-c",
-				"user.name=Pi SDLC",
-				"-c",
-				"user.email=sdlc@localhost",
-				"commit",
-				"-m",
-				input.title,
-			]);
-			await this.run("git", ["-C", clone, "push", "origin", `HEAD:refs/heads/${input.head}`]);
-			const { stdout } = await this.run("gh", [
+			const base = (await this.run("git", ["-C", clone, "rev-parse", "FETCH_HEAD"])).stdout.trim();
+			const remoteTree = await this.remoteHeadTree(clone, input.head);
+			const approvedTree = await this.approvedTree(clone, base, patch, join(work, "approved-index"));
+			if (remoteTree !== undefined) {
+				// A previous attempt may have pushed the branch but failed before opening the PR. Reuse it only
+				// when its complete tree is exactly the approved patch applied to the approved base.
+				if (remoteTree !== approvedTree)
+					throw new Error("github: the existing head branch does not match the approved patch");
+			} else {
+				await this.run("git", ["-C", clone, "checkout", "-b", input.head, base]);
+				await this.run("git", ["-C", clone, "apply", patch]);
+				await this.run("git", ["-C", clone, "add", "-A"]);
+				await this.run("git", [
+					"-C",
+					clone,
+					"-c",
+					"user.name=Pi SDLC",
+					"-c",
+					"user.email=sdlc@localhost",
+					"commit",
+					"-m",
+					input.title,
+				]);
+				await this.run("git", ["-C", clone, "push", "origin", `HEAD:refs/heads/${input.head}`]);
+			}
+			// Older gh versions do not support `pr create --json`; list the exact PR afterwards instead.
+			await this.run("gh", [
 				"pr",
 				"create",
 				"--repo",
@@ -211,10 +242,10 @@ export class GhBackend implements GitHubBackend {
 				input.title,
 				"--body",
 				input.body,
-				"--json",
-				"url,number,title,headRefName,baseRefName",
 			]);
-			return prFromApi(JSON.parse(stdout), input);
+			const created = await this.existingPR(input);
+			if (created === undefined) throw new Error("github: the PR was not found after creation");
+			return created;
 		} finally {
 			await rm(work, { recursive: true, force: true });
 		}
