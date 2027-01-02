@@ -263,11 +263,106 @@ it("fits graphs to narrow and wide panels without fixed-canvas overflow", async 
 	assert.equal(new Set(verticalPositions.map((position) => position.x)).size, 1);
 	assert.ok(verticalPositions[0]!.y < verticalPositions[1]!.y, "phone dependencies must flow downward");
 	assert.ok(narrow.svgWidth < wide.svgWidth, "graph did not shrink with its panel");
+	const graphTransform = () => document.querySelector("[data-graph-viewport]")?.getAttribute("transform");
+	const initialTransform = graphTransform();
+	const graphBounds = document.querySelector("[data-sdlc-graph-viewport] svg")?.getBoundingClientRect();
+	assert.ok(graphBounds !== null && graphBounds !== undefined);
+	const start = { x: graphBounds.left + 12, y: graphBounds.top + 12 };
+	await page.user.mouse.move(start);
+	await page.user.mouse.down();
+	await page.user.mouse.move({ x: start.x + 40, y: start.y + 60 });
+	await page.user.mouse.up();
+	assert.notEqual(graphTransform(), initialTransform, "phone background drag did not pan the graph");
+	const pannedTransform = graphTransform();
+	await page.user.mouse.move(start);
+	await page.user.mouse.wheel(-120);
+	assert.notEqual(graphTransform(), pannedTransform, "phone wheel did not zoom the graph");
 	await page.setViewport({ width: 1280, height: 900, phone: false });
 	const wideAgain = await assertFits();
 	assert.equal(orientation(), "horizontal");
 	assert.ok(new Set(nodePositions().map((position) => position.x)).size > 1);
 	assert.ok(wideAgain.svgWidth > narrow.svgWidth, "graph did not grow with its panel");
+
+	// A desktop viewport can still contain a narrow run sidebar. The container,
+	// not the viewport, must choose the vertical single-column presentation.
+	const runElement = document.querySelector<HTMLElement>("[data-sdlc-run]");
+	assert.ok(runElement !== null);
+	runElement.style.width = "420px";
+	await page.loaded();
+	await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+	assert.equal(orientation(), "vertical");
+	const layout = document.querySelector("[data-sdlc-graph-layout]");
+	assert.equal(layout?.getAttribute("data-wide"), "false");
+	const panel = document.querySelector("[aria-label='Workflow graph']")?.getBoundingClientRect();
+	const details = document.querySelector("[data-sdlc-node-details]")?.getBoundingClientRect();
+	assert.ok(panel !== null && panel !== undefined && details !== null && details !== undefined);
+	assert.ok(panel.width >= 300, `narrow sidebar graph panel was only ${panel.width}px wide`);
+	assert.ok(details.top >= panel.bottom, "details must move below the graph in a narrow sidebar");
+});
+
+it("supports touch drag and pinch zoom in vertical phone mode", async () => {
+	const page = await componentPage({
+		as: "participant",
+		viewport: { width: 390, height: 844, phone: true },
+	});
+	const run = await page.make(RunKind, {
+		name: "touch",
+		input: {
+			name: "touch",
+			nodes: [
+				{ id: "a", kind: "custom", title: "A", dependsOn: [] },
+				{ id: "b", kind: "custom", title: "B", dependsOn: ["a"] },
+			],
+		},
+	});
+	page.show(run, RunView);
+	await page.screen.findByText("A");
+	const svg = document.querySelector("[data-sdlc-graph-viewport] svg");
+	assert.ok(svg !== null && svg !== undefined);
+	assert.equal(getComputedStyle(svg).touchAction, "none");
+	assert.equal(svg.getAttribute("data-graph-pan-zoom"), "true");
+	const transform = () => document.querySelector("[data-graph-viewport]")?.getAttribute("transform");
+	const bounds = svg.getBoundingClientRect();
+	const start = { x: bounds.left + 20, y: bounds.top + 20 };
+	const send = (type: string, id: number, x: number, y: number, primary = true) => {
+		svg.dispatchEvent(
+			new PointerEvent(type, {
+				pointerId: id,
+				pointerType: "touch",
+				isPrimary: primary,
+				button: 0,
+				buttons: type === "pointerup" || type === "pointercancel" ? 0 : 1,
+				clientX: x,
+				clientY: y,
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+	};
+	const settle = async () => {
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+	};
+	const initial = transform();
+	send("pointerdown", 1, start.x, start.y);
+	send("pointermove", 1, start.x + 40, start.y + 60);
+	send("pointerup", 1, start.x + 40, start.y + 60);
+	await settle();
+	assert.notEqual(transform(), initial, "touch drag did not pan the vertical graph");
+	svg.dispatchEvent(new KeyboardEvent("keydown", { key: "0", bubbles: true, cancelable: true }));
+	await settle();
+	assert.equal(transform(), "translate(0 0) scale(1)");
+
+	send("pointerdown", 11, start.x, start.y);
+	send("pointerdown", 12, start.x + 100, start.y, false);
+	send("pointermove", 11, start.x - 50, start.y);
+	send("pointermove", 12, start.x + 150, start.y);
+	await settle();
+	const pinched = transform();
+	assert.ok(pinched !== null && pinched !== undefined);
+	const scale = Number(pinched.match(/scale\(([^)]+)\)/)?.[1]);
+	assert.ok(scale > 1, `pinch did not zoom the vertical graph: ${pinched}`);
+	send("pointerup", 11, start.x - 50, start.y);
+	send("pointerup", 12, start.x + 150, start.y, false);
 });
 
 it("windows large graphs and retains node DOM identity", async () => {

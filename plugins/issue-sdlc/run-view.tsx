@@ -11,7 +11,7 @@ import {
 	useRequest,
 } from "@earendil-works/pi-roam/v1/web";
 import type { GraphSvgTemplate } from "@orditojs/graph";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Approval, RunKind } from "./contract.ts";
 import { OrditoIsland } from "./ordito-island.tsx";
 import styles from "./run-view.module.css";
@@ -27,7 +27,24 @@ export function RunScreen({ held }: Props) {
 	const run = held.data.run;
 	const action = useAction(held);
 	const narrow = useNarrowViewport();
-	const orientation = narrow ? "vertical" : "horizontal";
+	const graphLayout = useRef<HTMLDivElement>(null);
+	const [containerWidth, setContainerWidth] = useState<number>();
+	useEffect(() => {
+		const element = graphLayout.current;
+		if (element === null) return;
+		const update = () => setContainerWidth(Math.round(element.getBoundingClientRect().width));
+		update();
+		if (typeof ResizeObserver === "undefined") {
+			window.addEventListener("resize", update);
+			return () => window.removeEventListener("resize", update);
+		}
+		const observer = new ResizeObserver(update);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, []);
+	const vertical = narrow || (containerWidth !== undefined && containerWidth < 640);
+	const orientation = vertical ? "vertical" : "horizontal";
+	const wide = containerWidth !== undefined && containerWidth >= 1100;
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const selectedIdRef = useRef<string | null>(null);
 	const handleGraphMount = useCallback((view: GraphSvgTemplate) => {
@@ -68,7 +85,12 @@ export function RunScreen({ held }: Props) {
 					<Badge label={`${pending.length} pending approvals`} tone={pending.length > 0 ? "warning" : "success"} />
 				</div>
 			</header>
-			<div className={styles.graphLayout}>
+			<div
+				ref={graphLayout}
+				className={styles.graphLayout}
+				data-sdlc-graph-layout=""
+				data-wide={wide ? "true" : "false"}
+			>
 				<section className={styles.graphPanel} aria-label="Workflow graph">
 					<div className={styles.panelHeader}>
 						<div>

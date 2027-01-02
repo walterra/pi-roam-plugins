@@ -1,6 +1,7 @@
 import { computed, type Signal } from "@orditojs/core";
 import { type GraphSvgTemplate, graphSvg } from "@orditojs/graph";
 import type { RunValue } from "./contract.ts";
+import { attachGraphPointerInteraction } from "./graph-pointer.ts";
 import { type GraphOrientation, layoutRun, workflowGraphSnapshot } from "./workflow-graph-model.ts";
 
 const MAX_VIEW_WIDTH = 1280;
@@ -36,6 +37,8 @@ export function workflowGraphView(
 			width,
 			height,
 			responsive: true,
+			panZoom: orientation !== "vertical",
+			keyboard: true,
 			windowing: { overscan: 100 },
 			class: "sdlc-workflow-graph",
 		},
@@ -46,5 +49,6 @@ export function workflowGraphView(
 	// pan/zoom and visible-node windowing for large graphs.
 	template.svg.style.width = "100%";
 	template.svg.style.height = "100%";
+	if (orientation === "vertical") attachGraphPointerInteraction(template);
 	return template;
 }
