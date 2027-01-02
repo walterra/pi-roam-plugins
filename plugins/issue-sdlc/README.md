@@ -16,6 +16,10 @@ The run page includes a read-only Ordito `graphChart` visualization of the curre
 
 The MVP intentionally does not provide pan/zoom, node selection/editing, automatic layout, large-graph windowing, or SSR. It uses `@orditojs/charts@0.2.0` and one shared `@orditojs/core@0.11.4` instance. Workflow mutations and high-impact graph approvals remain in the existing Pi Roam server methods.
 
+## Workflows overview
+
+The `walterra.sdlc.workflows` app lists the SDLC runs living in the current workspace, with live status, name search, and links to each run's existing graph and approval view. It uses Pi Roam's workspace thing list and per-run holds, so it does not duplicate run state or bypass workspace permissions. At home it lists runs in Pi; at a workspace path it lists that workspace's runs.
+
 ## GitHub integration
 
 The run namespace also provides `github-issues`, `github-intake`, `github-pr-request` and `github-pr`. Intake reads issues through the server adapter and creates durable implement → test → human-gated PR runs. A PR request creates a durable operation, raises the existing person approval with the operation id and exact repository/branch/base/title/body/patch artifact, and binds that approval and request receipt to the operation. Only after the person approves can the isolated server backend clone the repository, apply the approved patch, push a new branch without force, and open the PR. The returned PR URL is recorded as a durable artifact; retries reuse the existing operation and PR.

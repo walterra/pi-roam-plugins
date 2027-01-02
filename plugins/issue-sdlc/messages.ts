@@ -7,5 +7,12 @@ export const messages = issueSdlcPlugin.messages({
 		requestTitle: "SDLC approval",
 		runTitle: "SDLC run",
 		runView: "Run",
+		workflowsApp: "Workflows",
+		workflowsTitle: "SDLC workflows",
+		searchWorkflows: "Search workflows",
+		loadingWorkflows: "Loading workflows…",
+		unavailableWorkflows: "Workflows are not available in this workspace.",
+		noWorkflows: "No SDLC workflows in this workspace.",
+		noWorkflowMatches: "No workflows match your search.",
 	},
 });

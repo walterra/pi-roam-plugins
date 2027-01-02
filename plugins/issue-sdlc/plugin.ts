@@ -2,3 +2,6 @@
 import { plugin } from "@earendil-works/pi-roam/v1";
 
 export const issueSdlcPlugin = plugin("walterra.sdlc");
+
+/** The app-wide, workspace-scoped workflows overview. */
+export const WorkflowsApp = issueSdlcPlugin.app("workflows");
