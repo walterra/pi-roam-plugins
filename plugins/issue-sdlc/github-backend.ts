@@ -194,7 +194,6 @@ export class GhBackend implements GitHubBackend {
 		if (process.env.SDLC_GITHUB_ALLOW_REAL === "0")
 			throw new Error("github: real writes are disabled by SDLC_GITHUB_ALLOW_REAL=0");
 		const existing = await this.existingPR(input);
-		if (existing !== undefined) return existing;
 		if (input.patch.trim() === "") throw new Error("github: the approved patch is empty");
 		const work = await mkdtemp(join(tmpdir(), "sdlc-github-"));
 		const clone = join(work, "repo");
@@ -211,7 +210,7 @@ export class GhBackend implements GitHubBackend {
 				// when its complete tree is exactly the approved patch applied to the approved base.
 				if (remoteTree !== approvedTree)
 					throw new Error("github: the existing head branch does not match the approved patch");
-			} else {
+			} else if (existing === undefined) {
 				await this.run("git", ["-C", clone, "checkout", "-b", input.head, base]);
 				await this.run("git", ["-C", clone, "apply", patch]);
 				await this.run("git", ["-C", clone, "add", "-A"]);
@@ -227,7 +226,10 @@ export class GhBackend implements GitHubBackend {
 					input.title,
 				]);
 				await this.run("git", ["-C", clone, "push", "origin", `HEAD:refs/heads/${input.head}`]);
+			} else {
+				throw new Error("github: cannot verify an existing PR without its head branch");
 			}
+			if (existing !== undefined) return existing;
 			// Older gh versions do not support `pr create --json`; list the exact PR afterwards instead.
 			await this.run("gh", [
 				"pr",
@@ -245,6 +247,9 @@ export class GhBackend implements GitHubBackend {
 			]);
 			const created = await this.existingPR(input);
 			if (created === undefined) throw new Error("github: the PR was not found after creation");
+			const finalRemoteTree = await this.remoteHeadTree(clone, input.head);
+			if (finalRemoteTree !== approvedTree)
+				throw new Error("github: the PR head branch does not match the approved patch");
 			return created;
 		} finally {
 			await rm(work, { recursive: true, force: true });
