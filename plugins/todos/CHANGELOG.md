@@ -2,7 +2,8 @@
 
 ### Changed
 
-- Migrate the tracker board, decision choices, tracker index, session chip and transcript text to ordito islands using `@orditojs/core`, `@orditojs/icons` and `@orditojs/ui-components`, while retaining Pi Roam's held references and action permissions.
+- Migrate the tracker board, decision choices, tracker index, session chip and transcript text to ordito islands using `@orditojs/core`, `@orditojs/icons` and `@orditojs/ui-components`, while retaining the Pi Roam held references and action permissions.
+- Add the Pi trademark notice to the README and package NOTICE, and use the Pi word mark consistently in the documentation.
 
 ## [0.1.0]
 

@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Changed
+
+- Add the Pi trademark notice to the README and package NOTICE, and use the Pi word mark consistently in the documentation.
+
 ## [0.1.2]
 
 ### Fixed

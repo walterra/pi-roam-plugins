@@ -3,6 +3,12 @@
 Shows images from tool runs (screenshots, charts, generated pictures) inline in the chat. Without it a picture a tool
 made is only in the call's step, a few clicks away in the steps view.
 
+## Trademark notice
+
+Pi is a trademark of Earendil Inc. This project is not affiliated with, endorsed by, or sponsored by Earendil Inc.
+
+See the [Pi Trademark Policy](https://earendil.com/posts/pi-trademark-policy/).
+
 ## What it adds
 
 - **`show_image({ path, caption? })`**, a direct tool of every session's agents: reads an image file (PNG, JPEG, GIF,

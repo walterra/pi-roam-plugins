@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Changed
+
+- Add the Pi trademark notice to the README and package NOTICE.
+
 ## [0.1.0]
 
 ### Added

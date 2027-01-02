@@ -1,7 +1,7 @@
 // Requests through the machine's gateway (OneCLI), which adds the Kagi and Jina credentials to what passes.
 //
 // OneCLI writes the proxy settings to the file `BASH_ENV` names (`~/.config/onecli/agent.env`), which only bash reads:
-// Pi's server and workers inherit `BASH_ENV` but not the proxy variables, so a plain `fetch` here would reach Kagi and
+// The Pi server and workers inherit `BASH_ENV` but not the proxy variables, so a plain `fetch` here would reach Kagi and
 // Jina without credentials. When the proxy variables are not set and that file exports them, a request goes through
 // `node:http(s)` with an agent of its own (`proxyEnv`: the file's proxy settings; `ca`: the gateway's certificate), so
 // nothing else in the worker is proxied. Anywhere else (no `BASH_ENV`, or the variables set in the environment) the

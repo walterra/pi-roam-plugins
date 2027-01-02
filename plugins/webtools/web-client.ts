@@ -14,7 +14,7 @@ const SEARCH_CACHE_TTL_MS = 15 * 60 * 1000;
 const FETCH_CACHE_TTL_MS = 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 60_000;
 export const MAX_FETCH_TOKENS = 20_000;
-/** What a tool answers at most, as pi's own tools do. */
+/** What a tool answers at most, as the Pi tools do. */
 export const MAX_BYTES = 50 * 1024;
 export const MAX_LINES = 2000;
 

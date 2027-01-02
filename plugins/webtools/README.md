@@ -1,6 +1,12 @@
 # Web tools
 
-Agent tools for the web: search with Kagi Search and read public pages as Markdown with Jina Reader. A Pi Roam equivalent of the `@walterra/pi-web-tools` extension for pi.
+Agent tools for the web: search with Kagi Search and read public pages as Markdown with Jina Reader. A Pi Roam equivalent of the `@walterra/pi-web-tools` extension for Pi.
+
+## Trademark notice
+
+Pi is a trademark of Earendil Inc. This project is not affiliated with, endorsed by, or sponsored by Earendil Inc.
+
+See the [Pi Trademark Policy](https://earendil.com/posts/pi-trademark-policy/).
 
 ## What it adds
 
@@ -12,9 +18,9 @@ Agent tools for the web: search with Kagi Search and read public pages as Markdo
 
 The plugin keeps no secret. It sends no `Authorization` header by default: on a machine whose outbound traffic goes through a gateway such as OneCLI, the gateway adds the Kagi and Jina credentials to the requests.
 
-OneCLI writes its proxy settings to the file `BASH_ENV` names, which only bash reads; Pi's worker inherits `BASH_ENV` but not the proxy variables. When no proxy variable is set and that file exports one, each request goes through `node:http(s)` with an agent of its own (`proxyEnv` from that file, and the gateway's CA certificate), so nothing else in the worker is proxied. With the proxy variables set in the environment, or no such file, requests are a plain `fetch`.
+OneCLI writes its proxy settings to the file `BASH_ENV` names, which only bash reads; the Pi worker inherits `BASH_ENV` but not the proxy variables. When no proxy variable is set and that file exports one, each request goes through `node:http(s)` with an agent of its own (`proxyEnv` from that file, and the gateway's CA certificate), so nothing else in the worker is proxied. With the proxy variables set in the environment, or no such file, requests are a plain `fetch`.
 
-Without a gateway, the keys come from the environment of Pi's worker or from 1Password (below).
+Without a gateway, the keys come from the environment of the Pi worker or from 1Password (below).
 
 ### 1Password
 
@@ -25,7 +31,7 @@ When `KAGI_API_KEY` (or `JINA_API_KEY`) isn't set, the plugin reads it with the 
 
 `KAGI_API_KEY` may itself hold an `op://` reference. `OP_BIN` names the `op` binary (otherwise `op` on the PATH, then `/opt/homebrew/bin/op` and `/usr/local/bin/op`). `op` needs to be signed in (the 1Password app's CLI integration unlocks it with Touch ID); a failure is reported in the tool's error and retried after a minute. A Jina failure is ignored: Jina works anonymously.
 
-Or set these in the environment of Pi's worker:
+Or set these in the environment of the Pi worker:
 
 - `KAGI_API_KEY`: sent to Kagi as a bearer token.
 - `JINA_API_KEY`: sent to Jina Reader (optional; Jina works anonymously with lower limits).

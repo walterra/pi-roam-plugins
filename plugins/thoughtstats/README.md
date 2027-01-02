@@ -2,9 +2,15 @@
 
 Hides the transcript's thinking text and shows stats in its place: estimated tokens per thought, and the live thinking rate.
 
+## Trademark notice
+
+Pi is a trademark of Earendil Inc. This project is not affiliated with, endorsed by, or sponsored by Earendil Inc.
+
+See the [Pi Trademark Policy](https://earendil.com/posts/pi-trademark-policy/).
+
 ## What it does
 
-Pi Roam's transcript (`pi.transcript`) draws the model's thinking in two places, and has no setting that replaces the text with figures:
+The Pi Roam transcript (`pi.transcript`) draws the model's thinking in two places, and has no setting that replaces the text with figures:
 
 - a thought as a row of its own at detail levels 3 and 4,
 - the thought being written under a run's line, at every detail level.
