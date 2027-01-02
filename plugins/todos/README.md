@@ -7,7 +7,7 @@ Todo trackers for Pi Roam sessions: the agent keeps its checklist in a tracker i
 - **Tracker** (kind `walterra.todos.tracker`): a checklist with decisions, live. Made by an Editor of a place (a session's agents too). In a session it is that session's; in a project every session below it shares it.
 - **The rules** (the same as the CLI extension's, kept in one place on the server so the agent and the board answer to them alike): `check` needs evidence, `drop` needs a reason, a parent closes only after its children, one nesting level, items are never deleted or reordered, and a pending decision blocks the items it names. A person's tick on the board never waits for a decision.
 - **Decisions**: the agent asks you to choose between options (`decide-ask`) instead of burying the question in a reply; you answer on the board or in chat. Outcomes the agent assumed stay flagged until you confirm them.
-- **The board** (the tracker's view): progress, the decisions waiting for you, the checklist with tick, drop, comment and sub-item, and a box to add your own items.
+- **The board** (the tracker's view): progress, the decisions waiting for you, the checklist with tick, drop, comment and sub-item, and a box to add your own items. The board, decision choices, tracker index, session chip and transcript text are ordito islands; Pi Roam's React facets supply held references, permissions, actions and navigation.
 - **In every session**: a chip in the session's header (`3/7 · 1 decision`, the nearest tracker) opens the **Todos** pane beside the chat, with the board of each tracker the session holds. A tracker the agent makes opens there by itself.
 - **Comments and answers reach the agent**: a comment on an item, or an answer given on the board, is placed in the session as your message and wakes an idle agent. Ticks, drops and new items need no message: the agent reads them in its digest at its next request.
 - **Decisions as requests**: `decide-ask` also raises a Roam request, so the question shows as a card under the agent's call and in the Inbox (also on a phone). Answering it records the decision in the tracker as yours and wakes the agent.
@@ -34,3 +34,5 @@ npm run test:page           # needs Chrome or Chromium: CHROMIUM_BIN
 ```
 
 `rules.ts` is the port of pi-todo-tracker's `store.ts` and `decisions.ts`; `test/rules.test.ts` is its test suite.
+
+The UI uses `@orditojs/core`, `@orditojs/icons` and `@orditojs/ui-components`. Keep one shared `@orditojs/core` instance: duplicate copies can silently break ordito subscriptions and rendering. Pi Roam host packages, including React and React DOM, remain host peer/dev dependencies, not runtime dependencies of the ordito views. `ordito-island.tsx` is the React-host/ordito-DOM lifecycle bridge; the server and rules remain independent of the DOM.

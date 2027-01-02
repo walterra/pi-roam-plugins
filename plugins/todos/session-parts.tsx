@@ -1,20 +1,25 @@
 // What the plugin adds to a session's frame: the Todos pane beside the chat (the boards of the trackers the session
 // holds, the nearest first), and a chip (progress of the nearest tracker, decisions waiting) that opens it: in the
-// composer footer, where the Coding app shows it, and in the header of a frame another app places.
+// composer footer, where the Coding app shows it, and in the header of a frame another app places. Pi Roam owns the
+// session holds and side navigation; the visible chip and messages are ordito islands.
 
-import { Chip, Stack, Text } from "@earendil-works/elanor-react";
 import type { ThingListRow } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, TaskAltIcon, useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
+import { useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
 import {
 	type ComposerButtonProps,
 	type SessionPartProps,
 	type SidePartProps,
 	useSessionSide,
 } from "@earendil-works/pi-roam/v1/web/transcript";
+import { computed, html, type Signal, type TemplateResult } from "@orditojs/core";
+import { CheckIcon } from "@orditojs/icons/heroicons";
 import { type TrackerId, TrackerKind } from "./contract.ts";
 import { TrackersPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
+import { OrditoIsland, type Translate } from "./ordito-island.tsx";
+import { rawButton, type Styles } from "./ordito-ui.tsx";
 import { progress } from "./rules.ts";
+import styles from "./tracker-view.module.css";
 import { TRACKER_READ, TrackerBoard } from "./tracker-view.tsx";
 
 /** The trackers a session holds, the nearest last as the harness lists them. */
@@ -22,20 +27,41 @@ function useTrackers(session: SessionPartProps["session"]) {
 	return useThings(session, { kind: TrackerKind });
 }
 
+type MessageProps = {
+	readonly text: string;
+	readonly role?: "alert" | undefined;
+};
+
+function messageView(props: Signal<MessageProps>): TemplateResult {
+	return html`<div role=${computed(() => props().role)}>${computed(() => props().text)}</div>`;
+}
+
+/** A small translated message without pulling Elanor into the session parts. */
+function Message({ text, role }: MessageProps) {
+	return <OrditoIsland props={{ text, role }} view={messageView} />;
+}
+
 /** The pane: one board per tracker the session holds, the nearest on top. */
 export function TrackersPaneView({ session }: SidePartProps<undefined>) {
 	const { t } = useMessages(messages);
 	const list = useTrackers(session);
-	if (list.kind === "loading") return <Text>{t("loading")}</Text>;
-	if (list.kind !== "ready") return <ErrorLine text={list.kind === "failed" ? list.error : t("noTrackers")} />;
-	if (list.rows.length === 0) return <Text>{t("noTrackers")}</Text>;
+	if (list.kind === "loading") return <Message text={t("loading")} />;
+	if (list.kind !== "ready") {
+		return (
+			<Message
+				text={list.kind === "failed" ? list.error : t("noTrackers")}
+				role={list.kind === "failed" ? "alert" : undefined}
+			/>
+		);
+	}
+	if (list.rows.length === 0) return <Message text={t("noTrackers")} />;
 	const several = list.rows.length > 1;
 	return (
-		<Stack gap="large" data-tracker-pane="">
+		<div className={styles.pane} data-tracker-pane="">
 			{[...list.rows].reverse().map((row) => (
 				<PaneTracker key={row.thing} row={row} session={session} titled={several} />
 			))}
-		</Stack>
+		</div>
 	);
 }
 
@@ -51,11 +77,35 @@ function PaneTracker({
 	const hold = useThing(TrackerKind, session, row.thing as TrackerId, TRACKER_READ);
 	if (hold.kind !== "ready") return null;
 	return (
-		<Stack gap="small">
-			{titled && <Text data-tracker-name="">{row.name}</Text>}
-			<TrackerBoard held={hold.held} session={session} />
-		</Stack>
+		<div className={styles.paneTracker}>
+			<TrackerBoard held={hold.held} session={session} title={titled ? row.name : undefined} />
+		</div>
 	);
+}
+
+type ChipProps = {
+	readonly done: number;
+	readonly total: number;
+	readonly waiting: number;
+	readonly open: () => void;
+	readonly t: Translate;
+	readonly styles: Styles;
+};
+
+function chipView(props: Signal<ChipProps>): TemplateResult {
+	const classNames = props().styles;
+	const t = (key: string, ...args: unknown[]): string => props().t(key, ...args);
+	return rawButton({
+		class: computed(() => `${classNames.chip}${props().waiting > 0 ? ` ${classNames.chipWarning}` : ""}`),
+		variant: "ghost",
+		ariaLabel: computed(() => t("chipOpen")),
+		data: { "tracker-chip": "" },
+		onclick: () => props().open(),
+		children: html`<span class=${classNames.chipIcon}>${CheckIcon()}</span><span>${computed(
+			() =>
+				`${t("chip", props().done, props().total)}${props().waiting > 0 ? ` · ${t("chipDecisions", props().waiting)}` : ""}`,
+		)}</span>`,
+	});
 }
 
 /**
@@ -84,19 +134,16 @@ function ChipOf({ row, session }: { readonly row: ThingListRow; readonly session
 	const { done, total } = progress(tracker);
 	const waiting = tracker.decisions.filter((decision) => decision.status === "pending").length;
 	return (
-		<Chip.Root
-			aria-label={t("chipOpen")}
-			data-tracker-chip=""
-			density="compact"
-			render={<button onClick={() => side?.open(TrackersPane)} type="button" />}
-			semantic={waiting > 0 ? "warning" : "neutral"}
-			variant="soft"
-		>
-			<Chip.Icon>
-				<TaskAltIcon />
-			</Chip.Icon>
-			<Chip.Label>{t("chip", done, total)}</Chip.Label>
-			{waiting > 0 && <Chip.Label>{t("chipDecisions", waiting)}</Chip.Label>}
-		</Chip.Root>
+		<OrditoIsland
+			props={{
+				done,
+				total,
+				waiting,
+				open: () => side?.open(TrackersPane),
+				t: t as unknown as Translate,
+				styles: styles as Styles,
+			}}
+			view={chipView}
+		/>
 	);
 }

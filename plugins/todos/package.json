@@ -40,5 +40,10 @@
 		"checklist",
 		"planning",
 		"decisions"
-	]
+	],
+	"dependencies": {
+		"@orditojs/core": "0.11.4",
+		"@orditojs/icons": "0.1.4",
+		"@orditojs/ui-components": "0.4.1"
+	}
 }
