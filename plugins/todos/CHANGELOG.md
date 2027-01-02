@@ -4,6 +4,7 @@
 
 - Migrate the tracker board, decision choices, tracker index, session chip and transcript text to ordito islands using `@orditojs/core`, `@orditojs/icons` and `@orditojs/ui-components`, while retaining the Pi Roam held references and action permissions.
 - Add the Pi trademark notice to the README and package NOTICE, and use the Pi word mark consistently in the documentation.
+- Upgrade to `@orditojs/core` 0.11.5, `@orditojs/ui-components` 0.5.0 and `@orditojs/react-adapter` 0.2.0; use `OrditoView` and Pi Roam's semantic `cssVariables` without remounting open forms on host updates.
 
 ## [0.1.0]
 
