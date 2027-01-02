@@ -26,6 +26,7 @@ import {
 	unblockNode,
 	WorkflowError,
 } from "./engine.ts";
+import { serveGitHubOperations } from "./github-server.ts";
 import type { Actor, Approval } from "./model.ts";
 import { RunKind, RunValue } from "./model.ts";
 import { issueSdlcPlugin } from "./plugin.ts";
@@ -84,6 +85,7 @@ function answeredPerson(
 
 export default defineFacet((host, self) => {
 	serveRequestTypes(self, [ApprovalRequest]);
+	serveGitHubOperations(host);
 	thingServer(host, RunKind, {
 		values: [Value],
 		implement: ({ thing, caller, self }) => {

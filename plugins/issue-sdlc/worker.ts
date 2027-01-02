@@ -24,6 +24,7 @@ import {
 	thingTools,
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
+import { githubTools } from "./github-worker.ts";
 import {
 	Approval,
 	ApprovalKind,
@@ -329,6 +330,7 @@ export default defineFacet((_host, self) => {
 			block(),
 			unblock(),
 			requestApproval(),
+			...githubTools(here),
 			replay(),
 			cancel(),
 			tick(),
