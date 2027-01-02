@@ -209,6 +209,16 @@ it("renders and updates a read-only workflow graph", async () => {
 	await page.screen.findByText("Implement");
 	await page.screen.findByText("Test");
 	await page.screen.findByText("Open PR");
+	const runElement = document.querySelector("[data-sdlc-run]");
+	assert.ok(runElement !== null);
+	assert.equal(getComputedStyle(runElement).alignItems, "stretch");
+	const viewport = document.querySelector("[data-sdlc-graph-viewport]");
+	const svg = viewport?.querySelector("svg");
+	assert.ok(viewport !== null && svg !== null && svg !== undefined);
+	const bounds = svg.getBoundingClientRect();
+	assert.ok(bounds.width >= 500, `graph width was ${bounds.width}`);
+	assert.ok(bounds.height >= 300, `graph height was ${bounds.height}`);
+	assert.ok(Number.parseFloat(getComputedStyle(viewport).height) >= 360);
 
 	const held = withTicks(
 		await page.host.get(RunKind.contract, { workspace: page.team, thing: run }, context),

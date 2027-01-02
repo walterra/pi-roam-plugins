@@ -21,13 +21,13 @@ export interface RunGraphLayout {
 	readonly viewBox: string;
 }
 
-const NODE_WIDTH = 180;
-const NODE_HEIGHT = 76;
-const X_GAP = 80;
-const Y_GAP = 36;
-const PADDING = 20;
-const MIN_WIDTH = 600;
-const MIN_HEIGHT = 400;
+const NODE_WIDTH = 240;
+const NODE_HEIGHT = 96;
+const X_GAP = 72;
+const Y_GAP = 32;
+const PADDING = 24;
+const MIN_WIDTH = 800;
+const MIN_HEIGHT = 440;
 
 /** A deterministic layered layout for the current immutable graph version. */
 export function layoutRun(run: RunValue): RunGraphLayout {

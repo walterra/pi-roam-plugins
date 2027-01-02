@@ -6,6 +6,7 @@ import type { RequestId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, type ThingViewProps, useAction, useRequest } from "@earendil-works/pi-roam/v1/web";
 import type { Approval, RunKind } from "./contract.ts";
 import { OrditoIsland } from "./ordito-island.tsx";
+import styles from "./run-view.module.css";
 import { workflowGraphView } from "./workflow-graph-ordito.tsx";
 
 export const RUN_READ = ["run"] as const;
@@ -17,18 +18,73 @@ export function RunScreen({ held }: Props) {
 	const run = held.data.run;
 	const action = useAction(held);
 	const pending = run.approvals.filter((approval) => approval.status === "pending");
+	const running = run.states.filter((state) => state.status === "running").length;
+	const dead = run.deadLetters.filter((dead) => dead.replayedAt === undefined).length;
 	return (
-		<Stack gap="medium" data-sdlc-run="">
-			<Text>{`${run.name} · ${run.status} · graph ${run.currentVersion}`}</Text>
-			<Text>{`${run.states.filter((state) => state.status === "running").length} running · ${run.deadLetters.filter((dead) => dead.replayedAt === undefined).length} dead letters`}</Text>
-			<OrditoIsland props={run} revision={run.currentVersion} view={workflowGraphView} />
-			{pending.length === 0 ? <Text>No pending approvals.</Text> : null}
-			{pending.map((approval) => (
-				<ApprovalCard approval={approval} write={held.can.write} action={action} key={approval.id} />
-			))}
+		<Stack gap="large" align="stretch" className={styles.run} data-sdlc-run="">
+			<header className={styles.header}>
+				<div className={styles.heading}>
+					<div className={styles.kicker}>SDLC workflow</div>
+					<h1 className={styles.title}>{run.name}</h1>
+					<div className={styles.meta}>
+						Graph {run.currentVersion} · {run.status}
+					</div>
+				</div>
+				<div className={styles.badges}>
+					<Badge label={run.status} tone={runTone(run.status)} />
+					<Badge label={`${running} running`} tone={running > 0 ? "active" : "neutral"} />
+					<Badge label={`${dead} dead letters`} tone={dead > 0 ? "warning" : "neutral"} />
+					<Badge label={`${pending.length} pending approvals`} tone={pending.length > 0 ? "warning" : "success"} />
+				</div>
+			</header>
+			<section className={styles.graphPanel} aria-label="Workflow graph">
+				<div className={styles.panelHeader}>
+					<div>
+						<h2 className={styles.panelTitle}>Workflow graph</h2>
+						<div className={styles.panelMeta}>Read-only · graph {run.currentVersion}</div>
+					</div>
+					<div className={styles.legend}>
+						<span className={styles.legendItem}>
+							<span className={styles.legendDot} />
+							Running / ready
+						</span>
+						<span className={styles.legendItem}>Status · attempt · blocker</span>
+					</div>
+				</div>
+				<div className={styles.graphViewport} data-sdlc-graph-viewport="">
+					<OrditoIsland props={run} revision={run.currentVersion} view={workflowGraphView} />
+				</div>
+			</section>
+			{pending.length === 0 ? (
+				<div className={styles.approvalEmpty}>
+					<Text>No pending approvals.</Text>
+				</div>
+			) : (
+				<section className={styles.approvalSection} aria-label="Human approvals">
+					<h2 className={styles.approvalHeading}>Human approval</h2>
+					{pending.map((approval) => (
+						<ApprovalCard approval={approval} write={held.can.write} action={action} key={approval.id} />
+					))}
+				</section>
+			)}
 			<ErrorLine text={action.error} />
 		</Stack>
 	);
+}
+
+function Badge({ label, tone }: { readonly label: string; readonly tone: string }) {
+	return (
+		<span className={styles.badge} data-tone={tone}>
+			{label}
+		</span>
+	);
+}
+
+function runTone(status: string): string {
+	if (status === "completed") return "success";
+	if (status === "failed") return "danger";
+	if (status === "active") return "active";
+	return "neutral";
 }
 
 function ApprovalCard({
@@ -78,10 +134,12 @@ function ApprovalCard({
 				? `Request ${requestId}; ${decision === undefined ? "another person answered it" : `recorded ${decision}`}.`
 				: `Request ${requestId}; ${view.outcome?.kind ?? "open"}; answer it before resolving.`;
 	return (
-		<div data-sdlc-approval={approval.id}>
-			<Text>{`Approval ${approval.id} (${approval.kind}): ${approval.question}`}</Text>
-			<Text>{requestText}</Text>
-			<Stack gap="small" direction="row">
+		<section className={styles.approvalCard} data-sdlc-approval={approval.id}>
+			<div
+				className={styles.approvalQuestion}
+			>{`Approval ${approval.id} (${approval.kind}): ${approval.question}`}</div>
+			<div className={styles.approvalRequest}>{requestText}</div>
+			<div className={styles.approvalActions}>
 				<Button disabled={disabled("approved")} onClick={() => void resolve("approved")} pending={action.pending}>
 					Approve
 				</Button>
@@ -91,7 +149,7 @@ function ApprovalCard({
 				<Button disabled={disabled("withdrawn")} onClick={() => void resolve("withdrawn")} pending={action.pending}>
 					Withdraw
 				</Button>
-			</Stack>
-		</div>
+			</div>
+		</section>
 	);
 }

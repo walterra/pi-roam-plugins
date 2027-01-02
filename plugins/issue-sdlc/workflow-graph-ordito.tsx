@@ -19,6 +19,7 @@ function statusLine(run: RunValue, nodeId: string): string {
 export function workflowGraphView(props: Signal<RunValue>): TemplateResult {
 	const snapshot = props.peek();
 	const layout = layoutRun(snapshot);
+	const byId = new Map(layout.nodes.map((item) => [item.node.id, item]));
 	const nodes: GraphNode[] = layout.nodes.map(({ node, x, y, width, height }) => ({
 		id: node.id,
 		x,
@@ -26,22 +27,33 @@ export function workflowGraphView(props: Signal<RunValue>): TemplateResult {
 		width,
 		height,
 		kicker: `${node.kind}${node.gate === "human" ? " · human" : ""}`,
-		label: computed(() => shortText(currentNode(props(), node.id)?.title ?? node.title, 24)),
+		label: computed(() => shortText(currentNode(props(), node.id)?.title ?? node.title, 20)),
 		lines: [
-			computed(() => shortText(statusLine(props(), node.id), 32)),
-			computed(() => shortText(nodeDetail(props(), node.id), 34)),
+			computed(() => shortText(statusLine(props(), node.id), 28)),
+			computed(() => shortText(nodeDetail(props(), node.id), 30)),
 		],
-		valueOffsetY: 58,
-		lineHeight: 12,
+		radius: 10,
+		valueOffsetY: 68,
+		lineHeight: 14,
 		active: computed(() => nodeActive(props(), node.id)),
 		class: "sdlc-workflow-node",
 	}));
-	const edges: GraphEdge[] = layout.edges.map((edge) => ({
-		from: edge.from,
-		to: edge.to,
-		active: computed(() => edgeActive(props(), edge.from)),
-		class: "sdlc-workflow-edge",
-	}));
+	const edges: GraphEdge[] = layout.edges.map((edge) => {
+		const from = byId.get(edge.from);
+		const to = byId.get(edge.to);
+		const startX = from === undefined ? 0 : from.x + from.width;
+		const startY = from === undefined ? 0 : from.y + from.height / 2;
+		const endX = to === undefined ? 0 : to.x;
+		const endY = to === undefined ? 0 : to.y + to.height / 2;
+		const middleX = (startX + endX) / 2;
+		return {
+			from: edge.from,
+			to: edge.to,
+			path: `M${startX} ${startY} C${middleX} ${startY}, ${middleX} ${endY}, ${endX} ${endY}`,
+			active: computed(() => edgeActive(props(), edge.from)),
+			class: "sdlc-workflow-edge",
+		};
+	});
 
 	return graphChart({
 		viewBox: layout.viewBox,
@@ -51,5 +63,6 @@ export function workflowGraphView(props: Signal<RunValue>): TemplateResult {
 		nodes,
 		edges,
 		class: "sdlc-workflow-graph",
+		style: "height:100%;min-height:360px;",
 	});
 }

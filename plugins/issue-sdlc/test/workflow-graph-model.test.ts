@@ -17,15 +17,15 @@ it("lays out independent branches and dependencies deterministically", () => {
 	assert.deepEqual(
 		layout.nodes.map((item) => [item.node.id, item.level, item.x, item.y]),
 		[
-			["implement", 0, 20, 20],
-			["docs", 0, 20, 132],
-			["test", 1, 280, 20],
-			["pr", 2, 540, 20],
+			["implement", 0, 24, 24],
+			["docs", 0, 24, 152],
+			["test", 1, 336, 24],
+			["pr", 2, 648, 24],
 		],
 	);
 	assert.equal(layout.edges.length, 3);
 	assert.deepEqual(layout.edges[0], { from: "implement", to: "test" });
-	assert.equal(layout.viewBox, "0 0 740 400");
+	assert.equal(layout.viewBox, "0 0 912 440");
 });
 
 it("maps durable node status, attempts, blockers, and edge activity", () => {

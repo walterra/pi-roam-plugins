@@ -40,5 +40,13 @@ export function OrditoIsland<P>({
 		};
 	}, [source, islandId, revision]);
 
-	return <div ref={host} data-ordito-island={islandId} data-sdlc-workflow-graph="" />;
+	return (
+		<div
+			ref={host}
+			data-ordito-island={islandId}
+			data-sdlc-graph-host=""
+			data-sdlc-workflow-graph=""
+			style={{ height: "100%", minWidth: 0, width: "100%" }}
+		/>
+	);
 }
